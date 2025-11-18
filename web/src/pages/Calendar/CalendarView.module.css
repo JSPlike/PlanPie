@@ -99,10 +99,21 @@
   }
   */
 
+  /* 캘린더 레이아웃 */
+  .calendarLayout {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
 
   .calendarContainer {
     display: flex;
-    height: calc(100vh - 60px); 
+    height: calc(100vh - 60px);
+    min-height: calc(100vh - 60px);
+    max-height: calc(100vh - 60px);
     background: #f8f9fa;
     overflow: hidden;
     position: relative;
@@ -278,11 +289,24 @@
   
   /* 모바일 크기 */
   @media (max-width: 768px) {
+    /* 모바일에서 동적 뷰포트 높이 사용 */
+    .calendarLayout {
+      height: 100dvh;
+      min-height: 100dvh;
+      max-height: 100dvh;
+    }
+
+    .calendarContainer {
+      height: calc(100dvh - 60px);
+      min-height: calc(100dvh - 60px);
+      max-height: calc(100dvh - 60px);
+    }
+
     .leftSideContainer {
       position: fixed;
       top: 60px; /* 헤더 높이만큼 */
       left: 0;
-      height: calc(100vh - 60px);
+      height: calc(100dvh - 60px);
       width: 280px;
       transform: translateX(-100%); /* 기본적으로 숨김 */
       z-index: 1000;
@@ -297,7 +321,7 @@
       position: fixed; /* absolute -> fixed로 변경 */
       top: 60px; /* 헤더 높이만큼 */
       right: 0;
-      height: calc(100vh - 60px);
+      height: calc(100dvh - 60px);
       z-index: 1000;
     }
     

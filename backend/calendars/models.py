@@ -365,3 +365,76 @@ class Event(models.Model):
         if self.created_by == user:
             return True
         return self.calendar.is_admin(user)
+
+
+class Checklist(models.Model):
+    """일별 체크리스트"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    calendar = models.ForeignKey(
+        Calendar,
+        on_delete=models.CASCADE,
+        related_name='checklists',
+        verbose_name='캘린더'
+    )
+    date = models.DateField(verbose_name='날짜')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_checklists',
+        verbose_name='생성자'
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='생성일')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='수정일')
+
+    class Meta:
+        verbose_name = '체크리스트'
+        verbose_name_plural = '체크리스트'
+        db_table = 'checklists'
+        unique_together = ('calendar', 'date')
+        ordering = ['-date']
+        indexes = [
+            models.Index(fields=['calendar', 'date']),
+        ]
+
+    def __str__(self):
+        return f"{self.calendar.name} - {self.date}"
+
+    @property
+    def completion_rate(self):
+        """완료율 계산 (0-100)"""
+        items = self.items.all()
+        if not items.exists():
+            return 0
+        completed = items.filter(is_completed=True).count()
+        return int((completed / items.count()) * 100)
+
+    def can_edit(self, user):
+        """사용자가 이 체크리스트를 수정할 수 있는지 확인"""
+        return self.calendar.can_edit_event(user)
+
+
+class ChecklistItem(models.Model):
+    """체크리스트 항목"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    checklist = models.ForeignKey(
+        Checklist,
+        on_delete=models.CASCADE,
+        related_name='items',
+        verbose_name='체크리스트'
+    )
+    title = models.CharField(max_length=200, verbose_name='제목')
+    is_completed = models.BooleanField(default=False, verbose_name='완료 여부')
+    order = models.IntegerField(default=0, verbose_name='정렬 순서')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='생성일')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='수정일')
+
+    class Meta:
+        verbose_name = '체크리스트 항목'
+        verbose_name_plural = '체크리스트 항목'
+        db_table = 'checklist_items'
+        ordering = ['order', 'created_at']
+
+    def __str__(self):
+        status = "✓" if self.is_completed else "○"
+        return f"{status} {self.title}"

@@ -1,0 +1,466 @@
+/* CalendarGridD.module.css */
+.dayView {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: white;
+  overflow-y: auto;
+}
+
+.dayHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e0e0e0;
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.dateInfo {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.dateTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #212121;
+}
+
+.completionRate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rateLabel {
+  font-size: 14px;
+  color: #666;
+  font-weight: 500;
+}
+
+.progressBar {
+  width: 200px;
+  height: 8px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, #5C7AEA 0%, #6FCF97 100%);
+  transition: width 0.3s ease;
+}
+
+.rateValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: #5C7AEA;
+  min-width: 40px;
+}
+
+.calendarSelect {
+  padding: 8px 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+}
+
+.dayContent {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+}
+
+.checklistSection {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.sectionTitle {
+  margin: 0 0 16px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #212121;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+}
+
+.checklistItems {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.checklistItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: white;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.checklistItem:hover {
+  background: #f5f5f5;
+}
+
+.checkbox {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.checkbox:hover {
+  border-color: #5C7AEA;
+}
+
+.checkbox.checked {
+  background: #5C7AEA;
+  border-color: #5C7AEA;
+}
+
+.checkmark {
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.itemTitle {
+  flex: 1;
+  font-size: 15px;
+  color: #212121;
+  cursor: pointer;
+}
+
+.itemTitle.completed {
+  text-decoration: line-through;
+  color: #999;
+}
+
+.editButton,
+.deleteButton {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.editButton {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.editButton:hover {
+  background: #e0e0e0;
+}
+
+.deleteButton {
+  background: #fee;
+  color: #e53e3e;
+}
+
+.deleteButton:hover {
+  background: #fdd;
+}
+
+.editItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.editInput {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #5C7AEA;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.saveButton,
+.cancelButton {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.saveButton {
+  background: #5C7AEA;
+  color: white;
+}
+
+.saveButton:hover {
+  background: #4a6fd8;
+}
+
+.cancelButton {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.cancelButton:hover {
+  background: #e0e0e0;
+}
+
+.addItemForm {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.addInput {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 15px;
+  transition: border-color 0.2s;
+}
+
+.addInput:focus {
+  outline: none;
+  border-color: #5C7AEA;
+}
+
+.addButton {
+  padding: 10px 20px;
+  background: #5C7AEA;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.addButton:hover:not(:disabled) {
+  background: #4a6fd8;
+}
+
+.addButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.eventsSection {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 400px;
+}
+
+.allDayEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.allDayEvent {
+  padding: 10px 14px;
+  background: white;
+  border-left: 4px solid;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.allDayEvent:hover {
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.timeGrid {
+  display: flex;
+  flex: 1;
+  min-height: 2160px; /* 24시간 * 90px */
+  position: relative;
+}
+
+.timeGutter {
+  width: 80px;
+  flex-shrink: 0;
+  background: white;
+  border-right: 1px solid #e0e0e0;
+}
+
+.timeGutterRow {
+  height: 90px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-right: 12px;
+  padding-top: 4px;
+  position: relative;
+}
+
+.timeText {
+  font-size: 12px;
+  color: #666;
+  transform: translateY(-8px);
+  font-style: normal;
+}
+
+.timeGridContent {
+  flex: 1;
+  position: relative;
+  background: white;
+  background-image: 
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 89px,
+      #e0e0e0 89px,
+      #e0e0e0 90px
+    );
+  background-size: 100% 90px;
+}
+
+.timeHourBlock {
+  height: 90px;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeHourRow {
+  flex: 1;
+  height: 45px;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.timeHourRow:hover {
+  background: #f8f9fa;
+}
+
+.timedEvent {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-left: 4px solid;
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  overflow: hidden;
+}
+
+.timedEvent:hover {
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 5;
+}
+
+.eventTime {
+  font-size: 11px;
+  color: #666;
+  margin-bottom: 2px;
+}
+
+.eventTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: #212121;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .dayHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .dateInfo {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .dateTitle {
+    font-size: 20px;
+  }
+
+  .completionRate {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .progressBar {
+    flex: 1;
+    min-width: 150px;
+  }
+
+  .calendarSelect {
+    width: 100%;
+  }
+
+  .dayContent {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .checklistSection {
+    padding: 16px;
+  }
+
+  .checklistItem {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .itemTitle {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+
+  .editButton,
+  .deleteButton {
+    flex: 1;
+  }
+
+  .timeGutter {
+    width: 60px;
+  }
+
+  .timeText {
+    font-size: 11px;
+  }
+}
+

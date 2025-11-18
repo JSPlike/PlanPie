@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Calendar, CalendarMember, Event, CalendarInvitation, CalendarTag
+from .models import Calendar, CalendarMember, Event, CalendarInvitation, CalendarTag, Checklist, ChecklistItem
 from accounts.serializers import UserSerializer
 
 class CalendarTagSerializer(serializers.ModelSerializer):
@@ -286,3 +286,50 @@ class CalendarStatsSerializer(serializers.Serializer):
     total_members = serializers.IntegerField()
     admins = serializers.IntegerField()
     members = serializers.IntegerField()
+
+
+class ChecklistItemSerializer(serializers.ModelSerializer):
+    """체크리스트 항목 시리얼라이저"""
+    class Meta:
+        model = ChecklistItem
+        fields = ['id', 'title', 'is_completed', 'order', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class ChecklistSerializer(serializers.ModelSerializer):
+    """체크리스트 시리얼라이저"""
+    items = ChecklistItemSerializer(many=True, read_only=True)
+    completion_rate = serializers.ReadOnlyField()
+    created_by = UserSerializer(read_only=True)
+    can_edit = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Checklist
+        fields = [
+            'id', 'calendar', 'date', 'items', 'completion_rate',
+            'created_by', 'can_edit', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_by', 'completion_rate', 'created_at', 'updated_at']
+
+    def get_can_edit(self, obj):
+        """현재 사용자가 수정할 수 있는지"""
+        request = self.context.get('request')
+        if request and request.user:
+            return obj.can_edit(request.user)
+        return False
+
+
+class ChecklistItemCreateSerializer(serializers.ModelSerializer):
+    """체크리스트 항목 생성 시리얼라이저"""
+    class Meta:
+        model = ChecklistItem
+        fields = ['title', 'order']
+        read_only_fields = []
+
+
+class ChecklistStatsSerializer(serializers.Serializer):
+    """체크리스트 통계 시리얼라이저"""
+    date = serializers.DateField()
+    completion_rate = serializers.IntegerField()
+    total_items = serializers.IntegerField()
+    completed_items = serializers.IntegerField()

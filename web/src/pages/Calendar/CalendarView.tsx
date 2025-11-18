@@ -31,6 +31,7 @@ import CalendarHeader from '../../components/Calendar/CalendarHeader';
 import CalendarLeftSide from '../../components/Calendar/CalendarLeftSide';
 import CalendarGrid from '../../components/Calendar/CalendarGrid';
 import CalendarGridW from '../../components/Calendar/CalendarGridW';
+import CalendarGridD from '../../components/Calendar/CalendarGridD';
 import CalendarRightSide from '../../components/Calendar/CalendarRightSide';
 import ShareLinkSection from '../../components/Calendar/ShareLinkSection';
 import MemberListSection from '../../components/Calendar/MemberListSection';
@@ -627,9 +628,20 @@ const CalendarViewContent: React.FC = () => {
               onShowDateEvents={handleShowDateEvents}
             />
           ) : (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#666' }}>
-              일별 뷰는 아직 구현되지 않았습니다.
-            </div>
+            <CalendarGridD
+              currentDate={currentDate}
+              selectedDate={selectedDate}
+              events={visibleEvents}
+              calendars={calendars}
+              onDateSelect={handleDateSelect}
+              onDateClick={handleDateClick}
+              onTimeSlotClick={handleTimeSlotClick}
+              onEventClick={(event) => {
+                handleEventClick(event);
+              }}
+              onEventDelete={deleteEvent}
+              onShowDateEvents={handleShowDateEvents}
+            />
           )}
         </div>
 
