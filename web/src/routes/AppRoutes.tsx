@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 // Auth Pages
 import Login from '../pages/Auth/Login';
 import Register from '../pages/Auth/Register';
+import VerifyEmail from '../pages/Auth/VerifyEmail';
 
 // Calendar Pages
 import CalendarList from '../pages/Calendar/CalendarList';
@@ -35,6 +36,10 @@ const AppRoutes: React.FC = () => {
         element={
           isAuthenticated ? <Navigate to="/" replace /> : <Register />
         } 
+      />
+      <Route 
+        path="/verify-email" 
+        element={<VerifyEmail />} 
       />
 
       {/* Root Route - 캘린더 체크 후 적절한 페이지로 */}

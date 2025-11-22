@@ -108,12 +108,18 @@ const Register: React.FC = () => {
 
     try {
       const response = await authAPI.register(formData);
-      const { access, refresh, user } = response.data;
+      const { access, refresh, user, message } = response.data;
       
       localStorage.setItem('access_token', access);
       localStorage.setItem('refresh_token', refresh);
       
-      navigate('/calendars/create'); // 회원가입 후 캘린더 생성으로
+      // 이메일 인증 안내 메시지 표시
+      if (message) {
+        alert(message);
+      }
+      
+      // 이메일 인증 페이지로 리다이렉트
+      navigate('/verify-email?email=' + encodeURIComponent(user.email || formData.email));
     } catch (error: any) {
       if (error.response?.data) {
         setErrors(error.response.data);

@@ -213,6 +213,12 @@ export const authAPI = {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
   },
+  
+  verifyEmail: (token: string) =>
+    api.post<{ message: string; user: User }>('/accounts/verify-email/', { token }),
+  
+  resendVerificationEmail: (email: string) =>
+    api.post<{ message: string }>('/accounts/resend-verification/', { email }),
 };
 
 export default api;
