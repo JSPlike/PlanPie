@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import authenticate
+from django.conf import settings
 from .models import User, SocialAccount
 import requests
 from google.oauth2 import id_token
