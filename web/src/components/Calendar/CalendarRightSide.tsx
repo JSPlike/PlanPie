@@ -1155,7 +1155,7 @@ const CalendarRightSide: React.FC<CalendarRightSideProps> = ({
                 </div>
               )}
             </div>
-            <button type="button" onClick={onClose} className={styles.closeButton}>×</button>
+            <button type="button" onClick={onClose} className={styles.closeIconButton}>×</button>
           </div>
         </div>
 

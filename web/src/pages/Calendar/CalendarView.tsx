@@ -88,11 +88,22 @@ const CalendarViewContent: React.FC = () => {
     const savedDateStr = sessionStorage.getItem('calendarCurrentDate');
     if (savedDateStr) {
       const savedDate = new Date(savedDateStr);
+      const now = new Date();
+      
       // 유효한 날짜인지 확인
       if (!isNaN(savedDate.getTime())) {
-        return savedDate;
+        // 저장된 날짜가 현재 달과 같은 달이면 사용, 아니면 현재 날짜로 초기화
+        const savedMonth = savedDate.getMonth();
+        const savedYear = savedDate.getFullYear();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        
+        if (savedMonth === currentMonth && savedYear === currentYear) {
+          return savedDate;
+        }
       }
     }
+    // 저장된 날짜가 없거나 다른 달이면 현재 날짜로 초기화
     return new Date();
   };
   
