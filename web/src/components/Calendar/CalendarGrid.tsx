@@ -446,7 +446,6 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                         fontWeight: isTemp ? '700' : '300',
                         top: `${bar.layer * LAYER_ROW_HEIGHT_PX}px`,
                         height: `${LAYER_ROW_HEIGHT_PX - 6}px`,
-                        transform: isHovered ? 'translateY(-1px)' : 'none',
                         zIndex: isHovered ? 15 : 10,
                       }}
                       onMouseEnter={() => setHoveredEventId(bar.event.id)}

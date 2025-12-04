@@ -204,13 +204,16 @@
     left: 0;
     right: 0;
     width: auto;
-    transition: transform 0.1s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none;
   }
 
   /* 통합 호버 효과 - JavaScript로 제어 */
   .eventBar.hovered {
-    transform: translateY(-1px);
+    transform: translateY(-2px) scale(1.02);
     z-index: 15;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
 
   /* 오른쪽으로 계속되는 바 - 오른쪽 border 덮기 */
@@ -285,7 +288,7 @@
   .eventTitle {
     flex: 1;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
