@@ -19,7 +19,7 @@
  */
 
 // src/components/CalendarGrid/CalendarGrid.tsx
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import styles from './CalendarGrid.module.css';
 import { format, parseISO, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek,
   startOfDay, differenceInDays, subDays } from 'date-fns';
@@ -75,6 +75,21 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   // getEventColor
 }) => {
   const [hoveredEventId, setHoveredEventId] = React.useState<string | null>(null);
+  const [isWideScreen, setIsWideScreen] = useState(false);
+  
+  // 화면 크기 감지
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setIsWideScreen(window.innerWidth >= 1000);
+    };
+    
+    checkScreenSize();
+    window.addEventListener('resize', checkScreenSize);
+    
+    return () => {
+      window.removeEventListener('resize', checkScreenSize);
+    };
+  }, []);
   
   // 캘린더 날짜 범위 계산
   const monthStart = startOfMonth(currentDate);
@@ -418,12 +433,16 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                         ${isHovered ? styles.hovered : ''}
                       `}
                       style={{
-                        backgroundColor: (isAllDay || bar.width > 1) 
-                          ? eventColor 
-                          : eventColor.includes('rgb') 
-                            ? eventColor.replace('rgb(', 'rgba(').replace(')', ', 0.1)')
-                            : `${eventColor}1A`,
-                        color: (isAllDay || bar.width > 1) ? 'white' : eventColor,
+                        backgroundColor: isWideScreen && !isAllDay
+                          ? 'transparent'
+                          : (isAllDay || bar.width > 1) 
+                            ? eventColor 
+                            : eventColor.includes('rgb') 
+                              ? eventColor.replace('rgb(', 'rgba(').replace(')', ', 0.1)')
+                              : `${eventColor}1A`,
+                        color: isWideScreen && !isAllDay
+                          ? '#333'
+                          : (isAllDay || bar.width > 1) ? 'white' : eventColor,
                         fontWeight: isTemp ? '700' : '300',
                         top: `${bar.layer * LAYER_ROW_HEIGHT_PX}px`,
                         height: `${LAYER_ROW_HEIGHT_PX - 6}px`,
@@ -439,6 +458,13 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                         }
                       }}
                     >
+                      {/* 1000px 이상일 때: 왼쪽에 색상 원 표시 (종일이 아닌 이벤트만) */}
+                      {isWideScreen && !isAllDay && showText && (
+                        <span 
+                          className={styles.eventColorDot}
+                          style={{ backgroundColor: eventColor }}
+                        />
+                      )}
                       <span className={styles.eventTitle}>
                         {showText ? 
                           (isTemp ? tempEvent?.title || 'New Event' : bar.event.title) : 
@@ -447,7 +473,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                       </span>
                       {!isAllDay && showText && (
                         <span className={styles.eventTime}>
-                          {format(parseISO(bar.event.start_date), 'HH:mm')}
+                          {format(parseISO(bar.event.start_date), 'h:mm a')}
                         </span>
                       )}
                     </div>
