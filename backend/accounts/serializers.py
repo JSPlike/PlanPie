@@ -11,7 +11,8 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'email', 'username', 'first_name', 'last_name', 
                  'profile_image', 'profile_image_url', 'birth_date', 
-                 'phone_number', 'login_method', 'is_verified', 'date_joined')
+                 'birth_date_public', 'status_message', 'phone_number', 
+                 'login_method', 'is_verified', 'date_joined')
         read_only_fields = ('id', 'date_joined', 'login_method')
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -124,7 +125,8 @@ class UpdateProfileSerializer(serializers.ModelSerializer):
     """프로필 업데이트 시리얼라이저"""
     class Meta:
         model = User
-        fields = ['username', 'first_name', 'last_name', 'profile_image_url']
+        fields = ['username', 'first_name', 'last_name', 'profile_image', 
+                 'profile_image_url', 'birth_date', 'birth_date_public', 'status_message']
         
     def validate_username(self, value):
         user = self.instance

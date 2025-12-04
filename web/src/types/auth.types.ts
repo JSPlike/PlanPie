@@ -1,5 +1,5 @@
-// 사용자 모델
-export interface User {
+  // 사용자 모델
+  export interface User {
     id: string;
     email: string | null;
     username: string;
@@ -9,6 +9,8 @@ export interface User {
     profile_image?: string;
     profile_image_url?: string;
     birth_date?: string;
+    birth_date_public?: boolean;
+    status_message?: string;
     login_method: 'email' | 'google' | 'kakao';
     is_active: boolean;
     is_staff: boolean;

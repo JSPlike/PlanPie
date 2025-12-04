@@ -7,6 +7,11 @@ import { authAPI } from '../services/api';
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID';
 const KAKAO_APP_KEY = process.env.REACT_APP_KAKAO_APP_KEY || 'YOUR_KAKAO_APP_KEY';
 
+// 구글 클라이언트 ID 검증
+if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
+  console.warn('⚠️ REACT_APP_GOOGLE_CLIENT_ID가 설정되지 않았습니다. 구글 로그인이 작동하지 않을 수 있습니다.');
+}
+
 // Kakao SDK 타입 정의
 declare global {
   interface Window {
@@ -16,6 +21,14 @@ declare global {
 
 const SocialLogin: React.FC = () => {
   const navigate = useNavigate();
+
+  // 구글 클라이언트 ID 디버깅
+  useEffect(() => {
+    console.log('🔍 [구글 로그인 디버깅]');
+    console.log('  - REACT_APP_GOOGLE_CLIENT_ID:', process.env.REACT_APP_GOOGLE_CLIENT_ID);
+    console.log('  - 사용할 클라이언트 ID:', GOOGLE_CLIENT_ID);
+    console.log('  - 클라이언트 ID 유효성:', GOOGLE_CLIENT_ID && GOOGLE_CLIENT_ID !== 'YOUR_GOOGLE_CLIENT_ID' && GOOGLE_CLIENT_ID.includes('.apps.googleusercontent.com'));
+  }, []);
 
   useEffect(() => {
     // Kakao SDK 초기화
@@ -65,7 +78,14 @@ const SocialLogin: React.FC = () => {
 
   const handleGoogleError = (): void => {
     console.error('Google 로그인 에러');
-    alert('Google 로그인에 실패했습니다.');
+    
+    // 클라이언트 ID가 설정되지 않은 경우
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
+      alert('구글 클라이언트 ID가 설정되지 않았습니다.\n환경 변수 REACT_APP_GOOGLE_CLIENT_ID를 확인해주세요.');
+      return;
+    }
+    
+    alert('Google 로그인에 실패했습니다.\n클라이언트 ID와 Google Cloud Console 설정을 확인해주세요.');
   };
 
   const handleKakaoLogin = (): void => {
@@ -124,6 +144,27 @@ const SocialLogin: React.FC = () => {
     });
   };
 
+  // 클라이언트 ID가 없으면 구글 로그인 버튼 숨기기
+  if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID' || !GOOGLE_CLIENT_ID.includes('.apps.googleusercontent.com')) {
+    console.warn('⚠️ 구글 클라이언트 ID가 올바르게 설정되지 않았습니다.');
+    return (
+      <div>
+        <div style={{ 
+          padding: '12px', 
+          background: '#fef2f2', 
+          border: '1px solid #fecaca', 
+          borderRadius: '8px',
+          marginBottom: '10px',
+          fontSize: '14px',
+          color: '#dc2626'
+        }}>
+          ⚠️ 구글 로그인 설정이 필요합니다.<br/>
+          환경 변수 REACT_APP_GOOGLE_CLIENT_ID를 확인해주세요.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
@@ -131,7 +172,7 @@ const SocialLogin: React.FC = () => {
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={handleGoogleError}
-            useOneTap
+            useOneTap={false}
             text="signin_with"
             shape="rectangular"
             theme="outline"

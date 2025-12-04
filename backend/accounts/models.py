@@ -52,6 +52,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True, verbose_name='프로필 이미지')
     profile_image_url = models.URLField(max_length=500, blank=True, verbose_name='프로필 이미지 URL')  # 소셜 프로필 이미지
     birth_date = models.DateField(null=True, blank=True, verbose_name='생년월일')
+    birth_date_public = models.BooleanField(default=False, verbose_name='생년월일 공개 여부')
+    status_message = models.CharField(max_length=100, blank=True, verbose_name='상태 메시지')
   
     # 소셜 로그인 정보
     login_method = models.CharField(

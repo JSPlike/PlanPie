@@ -204,6 +204,13 @@ export const authAPI = {
   getCurrentUser: () => 
     api.get<User>('/accounts/user/'),
   
+  updateProfile: (data: FormData | Partial<User>) =>
+    api.patch<User>('/accounts/user/', data, {
+      headers: {
+        'Content-Type': data instanceof FormData ? 'multipart/form-data' : 'application/json',
+      },
+    }),
+  
   refreshToken: (refreshToken: string) =>
     api.post<{ access: string }>('/accounts/token/refresh/', {
       refresh: refreshToken,

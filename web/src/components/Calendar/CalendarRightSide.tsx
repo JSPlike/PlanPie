@@ -17,12 +17,13 @@
 
 import React, { useState, useEffect, useMemo }  from 'react';
 import styles from './CalendarRightSide.module.css';
-import { Event, Calendar, CalendarTag, CreateUpdateEventRequest } from '../../types/calendar.types';
+import { Event, Calendar, CalendarTag, CreateUpdateEventRequest, CalendarMember } from '../../types/calendar.types';
 import { format, parseISO, isSameDay, formatDate } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import CustomDatePicker from './CustomDatePicker';
 import CustomTimePicker from './CustomTimePicker';
 import { useCalendarContext } from '../../contexts/CalendarContext';
+import { calendarAPI } from '../../services/calendarApi';
 
 interface CalendarRightSideProps {
   isOpen: boolean;
@@ -73,6 +74,8 @@ const CalendarRightSide: React.FC<CalendarRightSideProps> = ({
   const [showMemo, setShowMemo] = useState(false);
   const [description, setDescription] = useState('');
   const [showTagEditor, setShowTagEditor] = useState(false);
+  const [calendarMembers, setCalendarMembers] = useState<CalendarMember[]>([]);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false);
   
   // 선택된 날짜의 이벤트 목록 가져오기
   const { selectedDateEvents, selectedDate: contextSelectedDate, setSelectedDate, setSelectedDateEvents, setSelectedCalendarId: setContextSelectedCalendarId, calendarVisibility } = useCalendarContext();
@@ -397,6 +400,48 @@ const CalendarRightSide: React.FC<CalendarRightSideProps> = ({
       setDescription('');
     }
   }, [selectedEvent, tempEvent, selectedDate, calendars, calendarVisibility]);
+
+  // 캘린더 멤버 가져오기
+  useEffect(() => {
+    const fetchMembers = async () => {
+      if (!selectedEvent?.calendar) {
+        setCalendarMembers([]);
+        return;
+      }
+
+      try {
+        setIsLoadingMembers(true);
+        const response = await calendarAPI.getMembers(selectedEvent.calendar);
+        
+        // 캘린더 소유자도 멤버 목록에 포함
+        const eventCalendar = calendars.find(cal => cal.id === selectedEvent.calendar);
+        let allMembers = [...response.data];
+        
+        if (eventCalendar?.owner) {
+          // 소유자가 멤버 목록에 없으면 추가
+          const ownerExists = response.data.some(m => m.user.id === eventCalendar.owner.id);
+          if (!ownerExists) {
+            const ownerAsMember: CalendarMember = {
+              id: 0,
+              user: eventCalendar.owner,
+              role: 'admin',
+              joined_at: eventCalendar.created_at || new Date().toISOString(),
+            };
+            allMembers = [ownerAsMember, ...allMembers];
+          }
+        }
+        
+        setCalendarMembers(allMembers);
+      } catch (error) {
+        console.error('Failed to fetch calendar members:', error);
+        setCalendarMembers([]);
+      } finally {
+        setIsLoadingMembers(false);
+      }
+    };
+
+    fetchMembers();
+  }, [selectedEvent?.calendar, calendars]);
 
   /**
    * 캘린더 변경 시 태그 상태 관리 useEffect
@@ -1161,18 +1206,22 @@ const CalendarRightSide: React.FC<CalendarRightSideProps> = ({
 
         <div className={styles.detailContent}>
           {/* 참여자 */}
-          <div className={styles.section}>
-            <div className={styles.participants}>
-              <div className={styles.participant}>
-                <div className={styles.avatar}>박</div>
-                <span>박준영</span>
-              </div>
-              <div className={styles.participant}>
-                <div className={styles.avatar}>김</div>
-                <span>김개발</span>
+          {calendarMembers.length > 0 && (
+            <div className={styles.section}>
+              <div className={styles.participants}>
+                {calendarMembers.map((member) => {
+                  const userName = member.user.first_name || member.user.username || member.user.email || '사용자';
+                  const initial = userName.charAt(0).toUpperCase();
+                  return (
+                    <div key={member.id} className={styles.participant}>
+                      <div className={styles.avatar}>{initial}</div>
+                      <span>{userName}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          </div>
+          )}
 
           {/* 이벤트 정보 */}
           <div className={styles.section}>

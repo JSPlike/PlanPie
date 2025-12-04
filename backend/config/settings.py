@@ -194,10 +194,9 @@ REST_FRAMEWORK = {
     # 'PAGE_SIZE': 10,
 }
 
-# TODO:
 # 소셜 로그인 설정 (환경 변수로 관리 권장)
-GOOGLE_CLIENT_ID = '518366335688-rpbtm7idkkn1vr2live9512i1v6mhl08.apps.googleusercontent.com'
-KAKAO_REST_API_KEY = 'kakao-rest-api-key'
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '518366335688-rpbtm7idkkn1vr2live9512i1v6mhl08.apps.googleusercontent.com')
+KAKAO_REST_API_KEY = os.getenv('KAKAO_REST_API_KEY', 'kakao-rest-api-key')
 
 # JWT 설정
 SIMPLE_JWT = {
