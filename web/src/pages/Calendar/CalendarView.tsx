@@ -682,9 +682,9 @@ const CalendarViewContent: React.FC = () => {
 
         {/* OptionRightSide (오른쪽 끝 고정 버튼) */}
         {(() => {
-          const activeCalendars = calendars.filter(cal => calendarVisibility[cal.id] !== false);
-          const currentCalendar = activeCalendars.find(cal => cal.id === selectedCalendarId) || activeCalendars[0];
-          return currentCalendar?.is_admin ? (
+          // 활성화 여부와 관계없이 관리자 권한이 있는 캘린더가 하나라도 있으면 표시
+          const hasAdminCalendar = calendars.some(cal => cal.is_admin);
+          return hasAdminCalendar ? (
             <div className={styles.optionRightSideContainer}>
               <div className={styles.optionButtons}>
                 <button
@@ -719,9 +719,9 @@ const CalendarViewContent: React.FC = () => {
 
         {/* 콘텐츠 섹션 (오른쪽에서 왼쪽으로 슬라이드) */}
         {(() => {
-          const activeCalendars = calendars.filter(cal => calendarVisibility[cal.id] !== false);
-          const currentCalendar = activeCalendars.find(cal => cal.id === selectedCalendarId) || activeCalendars[0];
-          return currentCalendar?.is_admin ? (
+          // 활성화 여부와 관계없이 관리자 권한이 있는 캘린더가 하나라도 있으면 표시
+          const hasAdminCalendar = calendars.some(cal => cal.is_admin);
+          return hasAdminCalendar ? (
             <div className={`${styles.optionContent} ${optionRightSideActive ? styles.open : ''}`}>
               {optionRightSideActive === 'member' && (
                 <div className={styles.optionContentInner}>

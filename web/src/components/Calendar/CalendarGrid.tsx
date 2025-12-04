@@ -445,6 +445,11 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                           ''
                         }
                       </span>
+                      {!isAllDay && showText && (
+                        <span className={styles.eventTime}>
+                          {format(parseISO(bar.event.start_date), 'HH:mm')}
+                        </span>
+                      )}
                     </div>
                   );
                 })}
