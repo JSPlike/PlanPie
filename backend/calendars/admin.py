@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Calendar, CalendarTag, CalendarMember, Event
+from .models import Calendar, CalendarTag, CalendarMember, Event, Holiday
 
 
 class CalendarTagInline(admin.TabularInline):
@@ -36,3 +36,11 @@ class EventAdmin(admin.ModelAdmin):
     list_display = ("title", "calendar", "start_date", "end_date", "all_day")
     list_filter = ("calendar", "all_day")
     search_fields = ("title", "calendar__name")
+
+
+@admin.register(Holiday)
+class HolidayAdmin(admin.ModelAdmin):
+    list_display = ("name", "date", "holiday_type", "is_public_holiday", "created_at")
+    list_filter = ("holiday_type", "is_public_holiday", "date")
+    search_fields = ("name", "description")
+    date_hierarchy = "date"

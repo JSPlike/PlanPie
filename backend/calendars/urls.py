@@ -7,6 +7,7 @@ router = DefaultRouter()
 router.register(r'calendars', views.CalendarViewSet, basename='calendar')
 router.register(r'events', views.EventViewSet, basename='event')
 router.register(r'checklists', views.ChecklistViewSet, basename='checklist')
+router.register(r'holidays', views.HolidayViewSet, basename='holiday')
 
 app_name = 'calendars'
 

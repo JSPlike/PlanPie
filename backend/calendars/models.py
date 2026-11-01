@@ -438,3 +438,41 @@ class ChecklistItem(models.Model):
     def __str__(self):
         status = "✓" if self.is_completed else "○"
         return f"{status} {self.title}"
+
+
+class Holiday(models.Model):
+    """국가 공휴일 및 기념일"""
+    HOLIDAY_TYPES = [
+        ('national', '국가 공휴일'),
+        ('temporary', '임시 공휴일'),
+        ('anniversary', '기념일'),
+    ]
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100, verbose_name='공휴일 이름')
+    date = models.DateField(verbose_name='날짜')
+    holiday_type = models.CharField(
+        max_length=20,
+        choices=HOLIDAY_TYPES,
+        default='national',
+        verbose_name='공휴일 유형'
+    )
+    is_public_holiday = models.BooleanField(default=True, verbose_name='공휴일 여부')
+    description = models.TextField(blank=True, verbose_name='설명')
+    
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='생성일')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='수정일')
+
+    class Meta:
+        verbose_name = '공휴일'
+        verbose_name_plural = '공휴일'
+        db_table = 'holidays'
+        ordering = ['date']
+        indexes = [
+            models.Index(fields=['date']),
+            models.Index(fields=['holiday_type']),
+        ]
+        unique_together = ('name', 'date')
+
+    def __str__(self):
+        return f"{self.name} ({self.date.strftime('%Y-%m-%d')})"

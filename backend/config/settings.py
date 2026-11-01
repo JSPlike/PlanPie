@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 import os
+from decouple import config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -92,8 +93,6 @@ CACHES = {
         }
     }
 }
-
-HOLIDAY_API_KEY = 'NBU363lwCRjoUYzYX8jo83%2Bn%2FLxNbymJhfxrEtEaHI7bJiMLOaJ3SU9sBuP%2Fs64i5d75Gu5ZuuD0TJFJ2s4mWQ%3D%3D'
 
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
@@ -197,6 +196,10 @@ REST_FRAMEWORK = {
 # 소셜 로그인 설정 (환경 변수로 관리 권장)
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '518366335688-rpbtm7idkkn1vr2live9512i1v6mhl08.apps.googleusercontent.com')
 KAKAO_REST_API_KEY = os.getenv('KAKAO_REST_API_KEY', 'kakao-rest-api-key')
+
+# 공공데이터포털 API 설정
+# 환경 변수에서 가져오며, 기본값은 None (설정되지 않으면 명령어에서 오류 발생)
+DATA_GO_KR_API_KEY = config('DATA_GO_KR_API_KEY', default=None)
 
 # JWT 설정
 SIMPLE_JWT = {

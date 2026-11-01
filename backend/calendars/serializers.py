@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Calendar, CalendarMember, Event, CalendarInvitation, CalendarTag, Checklist, ChecklistItem
+from .models import Calendar, CalendarMember, Event, CalendarInvitation, CalendarTag, Checklist, ChecklistItem, Holiday
 from accounts.serializers import UserSerializer
 
 class CalendarTagSerializer(serializers.ModelSerializer):
@@ -333,3 +333,15 @@ class ChecklistStatsSerializer(serializers.Serializer):
     completion_rate = serializers.IntegerField()
     total_items = serializers.IntegerField()
     completed_items = serializers.IntegerField()
+
+
+class HolidaySerializer(serializers.ModelSerializer):
+    """공휴일 시리얼라이저"""
+    class Meta:
+        model = Holiday
+        fields = [
+            'id', 'name', 'date', 'holiday_type', 
+            'is_public_holiday', 'description', 
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']

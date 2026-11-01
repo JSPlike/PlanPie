@@ -7,7 +7,7 @@ from django.db import models
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from datetime import datetime, timedelta
-from .models import Calendar, CalendarTag, CalendarMember, Event, Checklist, ChecklistItem
+from .models import Calendar, CalendarTag, CalendarMember, Event, Checklist, ChecklistItem, Holiday
 from .serializers import (
     CalendarSerializer,
     CalendarTagSerializer,
@@ -17,6 +17,7 @@ from .serializers import (
     ChecklistItemSerializer,
     ChecklistItemCreateSerializer,
     ChecklistStatsSerializer,
+    HolidaySerializer,
 )
 
 class CalendarViewSet(viewsets.ModelViewSet):
@@ -539,3 +540,35 @@ class ChecklistViewSet(viewsets.ModelViewSet):
             {'error': 'period는 day, week, month 중 하나여야 합니다.'},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+
+class HolidayViewSet(viewsets.ReadOnlyModelViewSet):
+    """공휴일 ViewSet (읽기 전용)"""
+    serializer_class = HolidaySerializer
+    permission_classes = [AllowAny]  # 인증 없이도 조회 가능
+    pagination_class = None
+    
+    def get_queryset(self):
+        """공휴일 목록 조회 (날짜 범위 필터링 가능)"""
+        queryset = Holiday.objects.all()
+        
+        # 날짜 범위 필터링
+        start_date = self.request.query_params.get('start_date', None)
+        end_date = self.request.query_params.get('end_date', None)
+        
+        if start_date:
+            queryset = queryset.filter(date__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(date__lte=end_date)
+        
+        # 년도 필터링
+        year = self.request.query_params.get('year', None)
+        if year:
+            queryset = queryset.filter(date__year=year)
+        
+        # 공휴일 유형 필터링
+        holiday_type = self.request.query_params.get('type', None)
+        if holiday_type:
+            queryset = queryset.filter(holiday_type=holiday_type)
+        
+        return queryset.order_by('date')
