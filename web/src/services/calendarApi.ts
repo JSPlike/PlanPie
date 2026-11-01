@@ -24,6 +24,8 @@ import {
   CreateChecklistRequest,
   CreateChecklistItemRequest,
   UpdateChecklistItemRequest,
+  Holiday,
+  HolidayFilters,
 } from '../types/calendar.types';
 
 export const calendarAPI = {
@@ -238,6 +240,15 @@ export const calendarAPI = {
     api.get<ChecklistStats[]>(`/checklists/stats/`, { 
       params: { calendar_id: calendarId, period } 
     }),
+
+  // ===== 공휴일 관련 =====
+  // 공휴일 목록 조회
+  getHolidays: (filters?: HolidayFilters) => 
+    api.get<Holiday[]>('/holidays/', { params: filters }),
+  
+  // 특정 공휴일 조회
+  getHoliday: (id: string) => 
+    api.get<Holiday>(`/holidays/${id}/`),
 };
 
 export default api;

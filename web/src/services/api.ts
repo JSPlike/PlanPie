@@ -124,12 +124,12 @@ api.interceptors.response.use(
 );
 
 // Response 인터셉터 - 토큰 갱신
-/* TODO: 개발중 임시 인터셉터 주석처리
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
+    // 401 오류이고 아직 재시도하지 않은 경우
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
@@ -139,22 +139,36 @@ api.interceptors.response.use(
           throw new Error('No refresh token');
         }
 
+        // 동적으로 baseURL 가져오기
+        const baseURL = getAPIBaseURL();
+        const refreshUrl = `${baseURL}/accounts/token/refresh/`;
+
         const response = await axios.post<{ access: string }>(
-          `${API_BASE_URL}/accounts/token/refresh/`,
+          refreshUrl,
           { refresh: refreshToken }
         );
 
         const { access } = response.data;
         localStorage.setItem('access_token', access);
 
+        // 원래 요청의 Authorization 헤더 업데이트
         if (originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${access}`;
         }
         
+        // 원래 요청 재시도
         return api(originalRequest);
       } catch (refreshError) {
-        localStorage.clear();
-        window.location.href = '/login';
+        // 토큰 갱신 실패 시 로그아웃 처리
+        console.error('Token refresh failed:', refreshError);
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        
+        // 로그인 페이지로 리다이렉트 (현재 페이지가 로그인 페이지가 아닌 경우)
+        if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+          window.location.href = '/login';
+        }
+        
         return Promise.reject(refreshError);
       }
     }
@@ -162,7 +176,6 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-*/
 
 // // 개발용 임시 인터셉터 (필요시)
 // api.interceptors.request.use(

@@ -25,6 +25,7 @@ import { ko } from 'date-fns/locale';
 import { Event, Calendar, Checklist, ChecklistItem } from '../../types/calendar.types';
 import { calendarAPI } from '../../services/calendarApi';
 import { toast } from 'react-toastify';
+import { AiOutlineEdit, AiOutlineDelete } from 'react-icons/ai';
 
 interface CalendarGridDProps {
   currentDate: Date;
@@ -104,8 +105,8 @@ const CalendarGridD: React.FC<CalendarGridDProps> = ({
     fetchChecklist();
   }, [dateStr, selectedCalendarId]);
 
-  // 체크리스트 생성
-  const createChecklist = async () => {
+  // 체크리스트 생성 (알림 표시 옵션 포함)
+  const createChecklist = async (showNotification: boolean = true) => {
     if (!selectedCalendarId) return;
     
     try {
@@ -114,10 +115,16 @@ const CalendarGridD: React.FC<CalendarGridDProps> = ({
         date: dateStr,
       });
       setChecklist(response.data);
-      toast.success('체크리스트가 생성되었습니다.');
+      if (showNotification) {
+        toast.success('체크리스트가 생성되었습니다.');
+      }
+      return response.data;
     } catch (error: any) {
       console.error('체크리스트 생성 실패:', error);
-      toast.error('체크리스트 생성에 실패했습니다.');
+      if (showNotification) {
+        toast.error('체크리스트 생성에 실패했습니다.');
+      }
+      throw error;
     }
   };
 
@@ -126,14 +133,13 @@ const CalendarGridD: React.FC<CalendarGridDProps> = ({
     if (!newItemTitle.trim() || !checklist) return;
     
     if (!checklist.id) {
-      await createChecklist();
-      // 체크리스트 생성 후 다시 조회
-      const response = await calendarAPI.getChecklistByDate(dateStr, selectedCalendarId!);
-      const newChecklist = response.data;
-      if (!newChecklist.id) return;
-      
+      // 체크리스트가 없으면 생성 (알림 없이)
       try {
-        const itemResponse = await calendarAPI.addChecklistItem(newChecklist.id, {
+        const newChecklist = await createChecklist(false);
+        if (!newChecklist?.id) return;
+        
+        // 항목 추가
+        await calendarAPI.addChecklistItem(newChecklist.id, {
           title: newItemTitle.trim(),
           order: checklist.items.length,
         });
@@ -363,14 +369,18 @@ const CalendarGridD: React.FC<CalendarGridDProps> = ({
                         <button
                           className={styles.editButton}
                           onClick={() => handleStartEdit(item)}
+                          title="수정"
+                          aria-label="수정"
                         >
-                          수정
+                          {AiOutlineEdit({})}
                         </button>
                         <button
                           className={styles.deleteButton}
                           onClick={() => handleDeleteItem(item.id)}
+                          title="삭제"
+                          aria-label="삭제"
                         >
-                          삭제
+                          {AiOutlineDelete({})}
                         </button>
                       </>
                     )}

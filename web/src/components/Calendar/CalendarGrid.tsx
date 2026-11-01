@@ -23,8 +23,9 @@ import React, { useMemo, useState, useEffect } from 'react';
 import styles from './CalendarGrid.module.css';
 import { format, parseISO, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek,
   startOfDay, differenceInDays, subDays } from 'date-fns';
-import { Event, Calendar } from '../../types/calendar.types';
+import { Event, Calendar, Holiday } from '../../types/calendar.types';
 import { useCalendarContext } from '../../contexts/CalendarContext';
+import { calendarAPI } from '../../services/calendarApi';
 
 interface CalendarGridProps {
   currentDate: Date;
@@ -76,6 +77,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
 }) => {
   const [hoveredEventId, setHoveredEventId] = React.useState<string | null>(null);
   const [isWideScreen, setIsWideScreen] = useState(false);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
   
   // 화면 크기 감지
   useEffect(() => {
@@ -90,6 +92,25 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
       window.removeEventListener('resize', checkScreenSize);
     };
   }, []);
+
+  // 공휴일 데이터 로드
+  useEffect(() => {
+    const loadHolidays = async () => {
+      try {
+        const monthStart = startOfMonth(currentDate);
+        const monthEnd = endOfMonth(currentDate);
+        const response = await calendarAPI.getHolidays({
+          start_date: format(monthStart, 'yyyy-MM-dd'),
+          end_date: format(monthEnd, 'yyyy-MM-dd'),
+        });
+        setHolidays(response.data);
+      } catch (error) {
+        console.error('공휴일 데이터 로드 실패:', error);
+      }
+    };
+    
+    loadHolidays();
+  }, [currentDate]);
   
   // 캘린더 날짜 범위 계산
   const monthStart = startOfMonth(currentDate);
@@ -357,6 +378,10 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
 
           // 주 단위 레이어 할당을 유지하기 위해 일 단위 재매핑 제거
           
+          // 해당 날짜의 공휴일 찾기
+          const dateStr = format(date, 'yyyy-MM-dd');
+          const dayHoliday = holidays.find(h => h.date === dateStr);
+
           // CSS 클래스명 생성
           const getClassNames = (date: Date) => {
             const isOtherMonth = !isCurrentMonth(date);
@@ -372,6 +397,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
               [styles.saturday]: !isOtherMonth && isSaturday,
               [styles.otherSunday]: isOtherMonth && isSunday,
               [styles.otherSaturday]: isOtherMonth && isSaturday,
+              [styles.holiday]: !!dayHoliday && !isOtherMonth,
             };
           };
 
@@ -392,6 +418,11 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                 <div className={styles.dayNumberSub}>
                   {format(date, 'M.d')}
                 </div>
+                {dayHoliday && isCurrentMonth(date) && (
+                  <div className={styles.holidayName} title={dayHoliday.description || dayHoliday.name}>
+                    {dayHoliday.name}
+                  </div>
+                )}
               </div>
               
               {/* 이벤트 바들 표시 */}

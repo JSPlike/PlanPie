@@ -115,6 +115,8 @@
   background: white;
   border-radius: 8px;
   transition: background 0.2s;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .checklistItem:hover {
@@ -155,6 +157,10 @@
   font-size: 15px;
   color: #212121;
   cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .itemTitle.completed {
@@ -164,12 +170,18 @@
 
 .editButton,
 .deleteButton {
-  padding: 6px 12px;
+  padding: 8px;
   border: none;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 16px;
   cursor: pointer;
   transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 32px;
+  height: 32px;
 }
 
 .editButton {
@@ -179,6 +191,7 @@
 
 .editButton:hover {
   background: #e0e0e0;
+  color: #5C7AEA;
 }
 
 .deleteButton {
@@ -188,6 +201,7 @@
 
 .deleteButton:hover {
   background: #fdd;
+  color: #c53030;
 }
 
 .editItem {
@@ -441,18 +455,25 @@
   }
 
   .checklistItem {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
+    padding: 10px;
   }
 
   .itemTitle {
     min-width: 0;
-    flex-basis: 100%;
+    flex: 1;
+    font-size: 14px;
   }
 
   .editButton,
   .deleteButton {
-    flex: 1;
+    flex-shrink: 0;
+    min-width: 32px;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    font-size: 14px;
   }
 
   .timeGutter {

@@ -210,3 +210,23 @@ export interface UpdateChecklistItemRequest {
   is_completed?: boolean;
   order?: number;
 }
+
+// 공휴일 타입
+export interface Holiday {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD 형식
+  holiday_type: 'national' | 'temporary' | 'anniversary';
+  is_public_holiday: boolean;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// 공휴일 필터 타입
+export interface HolidayFilters {
+  start_date?: string;
+  end_date?: string;
+  year?: number;
+  type?: 'national' | 'temporary' | 'anniversary';
+}

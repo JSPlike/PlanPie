@@ -169,6 +169,25 @@
     line-height: 1;
     margin-top: 2px;
   }
+
+  .holidayName {
+    font-size: 9px;
+    font-weight: 500;
+    color: #ff6b6b;
+    line-height: 1.2;
+    margin-top: 2px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    padding: 0 2px;
+  }
+
+  .dayCell.holiday .dayNumberMain {
+    color: #ff6b6b;
+    font-weight: 600;
+  }
   
   .dayEvents {
     display: block; /* absolute children stack; vertical spacing controlled by top in JS */
