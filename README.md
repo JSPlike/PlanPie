@@ -22,6 +22,53 @@ createdb plan_pie_db
 ./run_docker.sh
 ```
 
+### 방법 3: Windows 로컬 개발 환경
+`run_local.sh` / `run_dev.sh` / `stop_dev.sh`는 macOS·Linux 전용 명령(`lsof`, `pkill`, `venv/bin/activate`)을 사용하므로 Windows에서는 아래처럼 백엔드와 프론트엔드를 각각 실행합니다. (예시는 PowerShell 기준)
+
+#### 1) PostgreSQL 설치 및 DB 생성
+1. [PostgreSQL 공식 설치 프로그램](https://www.postgresql.org/download/windows/)으로 설치 (설치 시 `postgres` 계정 비밀번호를 지정)
+2. `settings_local.py`는 `postgres` / `postgres` 계정을 사용하므로 비밀번호를 맞추고 DB를 생성합니다. (경로의 `17`은 설치 버전에 맞게 변경)
+```powershell
+$psql = "C:\Program Files\PostgreSQL\17\bin\psql.exe"
+& $psql -U postgres -h 127.0.0.1 -c "ALTER USER postgres PASSWORD 'postgres';"   # 설치 시 지정한 비밀번호 입력
+& $psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE plan_pie_db;"
+```
+
+#### 2) 백엔드 설정 및 실행
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+
+$env:PYTHONUTF8 = "1"                                  # 한글/이모지 출력 시 UnicodeEncodeError(cp949) 방지
+$env:DJANGO_SETTINGS_MODULE = "config.settings_local"  # Redis 없이 실행 (기본 settings는 Redis 필요)
+
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py runserver          # 다른 기기에서 접속하려면: runserver 0.0.0.0:8000
+```
+> 💡 `$env:` 변수는 현재 PowerShell 창에서만 유지되므로, 새 창을 열면 다시 설정해야 합니다.
+> Git Bash에서는 `PYTHONUTF8=1 DJANGO_SETTINGS_MODULE=config.settings_local ./venv/Scripts/python.exe manage.py runserver` 형태로 실행합니다.
+
+#### 3) 프론트엔드 설정 및 실행 (새 터미널)
+```powershell
+cd web
+npm install
+npm start
+```
+같은 와이파이의 휴대폰에서 접속하려면 (`npm run start:network`는 bash 문법이라 PowerShell에서 동작하지 않음):
+```powershell
+$env:HOST = "0.0.0.0"; $env:PORT = "3000"; $env:DANGEROUSLY_DISABLE_HOST_CHECK = "true"; npm start
+```
+이때 백엔드도 `runserver 0.0.0.0:8000`으로 실행해야 하며, 휴대폰에서 `http://<PC의 IP>:3000`으로 접속합니다. (PC IP는 `ipconfig`로 확인, 필요 시 Windows 방화벽에서 3000/8000 포트 허용)
+
+#### Windows 트러블슈팅
+- **`UnicodeDecodeError: 'utf-8' codec can't decode byte ...` (DB 연결 시)**
+  한국어 Windows의 PostgreSQL이 cp949로 에러 메시지를 보내 psycopg2가 원래 에러를 표시하지 못하는 경우입니다. 대부분 **비밀번호 인증 실패** 또는 **DB 미존재**이므로 1) 단계의 계정 비밀번호와 `plan_pie_db` 생성 여부를 확인하세요.
+- **`UnicodeEncodeError: 'cp949' codec can't encode character ...`**
+  `PYTHONUTF8=1` 환경 변수를 설정하지 않은 경우입니다.
+- **`ModuleNotFoundError: No module named 'django'`**
+  venv에 패키지가 설치되지 않은 경우입니다. `.\venv\Scripts\python.exe -m pip install -r requirements.txt`를 실행하세요.
+
 ## 📁 프로젝트 구조
 ```
 PlanPie/
@@ -56,6 +103,15 @@ source venv/bin/activate
 export DJANGO_SETTINGS_MODULE=config.settings_local
 python manage.py makemigrations
 python manage.py migrate
+```
+
+### 로컬 환경 (Windows PowerShell)
+```powershell
+cd backend
+$env:PYTHONUTF8 = "1"
+$env:DJANGO_SETTINGS_MODULE = "config.settings_local"
+.\venv\Scripts\python.exe manage.py makemigrations
+.\venv\Scripts\python.exe manage.py migrate
 ```
 
 ### Docker 환경
