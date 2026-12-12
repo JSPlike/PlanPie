@@ -1,0 +1,21 @@
+# EC2에서 실행: cd deploy/jenkins && DOCKER_GID=$(getent group docker | cut -d: -f3) docker compose up -d --build
+name: jenkins
+
+services:
+  jenkins:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # t3.small(2GB)에 맞춘 메모리 상한
+      JAVA_OPTS: "-Xms256m -Xmx512m -Djava.awt.headless=true"
+    group_add:
+      - "${DOCKER_GID:?DOCKER_GID를 지정하세요}"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 1g
+
+volumes:
+  jenkins_home:
