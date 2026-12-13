@@ -769,6 +769,38 @@
     transform: translateY(0);
   }
 
+  /* 닫기 아이콘 버튼 - 상세 화면용 */
+  .closeIconButton {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    color: #64748b;
+    font-size: 24px;
+    font-weight: 300;
+    line-height: 1;
+    position: relative;
+  }
+
+  .closeIconButton:hover {
+    background: #f1f5f9;
+    color: #334155;
+    transform: scale(1.1);
+  }
+
+  .closeIconButton:active {
+    transform: scale(0.95);
+    background: #e2e8f0;
+  }
+
   /* 저장 버튼 */
   .saveButton {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -997,30 +1029,34 @@
 
 .participants {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .participant {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #f8f9fa;
-  border-radius: 20px;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.participant span {
+  font-size: 13px;
+  color: #64748b;
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: #4A90E2;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 11px;
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 .eventTitle {

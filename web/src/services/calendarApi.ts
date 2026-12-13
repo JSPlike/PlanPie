@@ -18,6 +18,14 @@ import {
   InvitationResponse,
   EventFilters,
   CalendarFilters,
+  Checklist,
+  ChecklistItem,
+  ChecklistStats,
+  CreateChecklistRequest,
+  CreateChecklistItemRequest,
+  UpdateChecklistItemRequest,
+  Holiday,
+  HolidayFilters,
 } from '../types/calendar.types';
 
 export const calendarAPI = {
@@ -187,6 +195,60 @@ export const calendarAPI = {
   // 캘린더별 이벤트 조회
   getCalendarEvents: (calendarId: string, filters?: Omit<EventFilters, 'calendar_id'>) => 
     api.get<Event[]>(`/calendars/${calendarId}/events/`, { params: filters }),
+
+  // ===== 체크리스트 관련 =====
+  // 날짜로 체크리스트 조회
+  getChecklistByDate: (date: string, calendarId?: string) => 
+    api.get<Checklist>('/checklists/by_date/', { 
+      params: { date, ...(calendarId && { calendar_id: calendarId }) } 
+    }),
+  
+  // 체크리스트 생성
+  createChecklist: (data: CreateChecklistRequest) => 
+    api.post<Checklist>('/checklists/', data),
+  
+  // 체크리스트 조회
+  getChecklist: (id: string) => 
+    api.get<Checklist>(`/checklists/${id}/`),
+  
+  // 체크리스트 수정
+  updateChecklist: (id: string, data: Partial<CreateChecklistRequest>) => 
+    api.patch<Checklist>(`/checklists/${id}/`, data),
+  
+  // 체크리스트 삭제
+  deleteChecklist: (id: string) => 
+    api.delete(`/checklists/${id}/`),
+  
+  // 체크리스트 항목 추가
+  addChecklistItem: (checklistId: string, data: CreateChecklistItemRequest) => 
+    api.post<ChecklistItem>(`/checklists/${checklistId}/add_item/`, data),
+  
+  // 체크리스트 항목 수정
+  updateChecklistItem: (checklistId: string, itemId: string, data: UpdateChecklistItemRequest) => 
+    api.put<ChecklistItem>(`/checklists/${checklistId}/update_item/`, { item_id: itemId, ...data }),
+  
+  // 체크리스트 항목 삭제
+  deleteChecklistItem: (checklistId: string, itemId: string) => 
+    api.delete(`/checklists/${checklistId}/delete_item/`, { params: { item_id: itemId } }),
+  
+  // 체크리스트 항목 완료 토글
+  toggleChecklistItem: (checklistId: string, itemId: string) => 
+    api.patch<ChecklistItem>(`/checklists/${checklistId}/toggle_item/`, { item_id: itemId }),
+  
+  // 체크리스트 통계 조회
+  getChecklistStats: (calendarId: string, period: 'day' | 'week' | 'month' = 'week') => 
+    api.get<ChecklistStats[]>(`/checklists/stats/`, { 
+      params: { calendar_id: calendarId, period } 
+    }),
+
+  // ===== 공휴일 관련 =====
+  // 공휴일 목록 조회
+  getHolidays: (filters?: HolidayFilters) => 
+    api.get<Holiday[]>('/holidays/', { params: filters }),
+  
+  // 특정 공휴일 조회
+  getHoliday: (id: string) => 
+    api.get<Holiday>(`/holidays/${id}/`),
 };
 
 export default api;

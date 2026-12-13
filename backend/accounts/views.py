@@ -6,7 +6,13 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from .models import User, SocialAccount
+from django.utils import timezone
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.utils.html import strip_tags
+from django.conf import settings
+from datetime import timedelta
+from .models import User, SocialAccount, EmailVerificationToken
 from .serializers import (
     UserSerializer, 
     RegisterSerializer, 
@@ -27,6 +33,9 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         
+        # 이메일 인증 토큰 생성 및 발송
+        self._send_verification_email(user)
+        
         # JWT 토큰 생성
         refresh = RefreshToken.for_user(user)
         
@@ -34,7 +43,67 @@ class RegisterView(APIView):
             'user': UserSerializer(user).data,
             'access': str(refresh.access_token),
             'refresh': str(refresh),
+            'message': '회원가입이 완료되었습니다. 이메일을 확인하여 인증을 완료해주세요.',
         }, status=status.HTTP_201_CREATED)
+    
+    def _send_verification_email(self, user):
+        """이메일 인증 메일 발송"""
+        # 기존 미사용 토큰 비활성화
+        EmailVerificationToken.objects.filter(
+            user=user,
+            is_used=False
+        ).update(is_used=True)
+        
+        # 새 토큰 생성
+        token = EmailVerificationToken.generate_token()
+        expires_at = timezone.now() + timedelta(days=1)  # 24시간 유효
+        
+        verification_token = EmailVerificationToken.objects.create(
+            user=user,
+            token=token,
+            expires_at=expires_at
+        )
+        
+        # 이메일 발송
+        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
+        
+        subject = '[PlanPie] 이메일 인증을 완료해주세요'
+        
+        context = {
+            'user': user,
+            'verification_url': verification_url,
+            'token': token,
+        }
+        
+        # HTML 이메일 템플릿 사용 (템플릿이 없으면 간단한 텍스트)
+        try:
+            html_message = render_to_string('accounts/verification_email.html', context)
+            plain_message = strip_tags(html_message)
+        except:
+            # 템플릿이 없으면 간단한 텍스트 메시지
+            plain_message = f"""
+안녕하세요 {user.get_full_name() or user.username}님,
+
+PlanPie 회원가입을 환영합니다!
+
+아래 링크를 클릭하여 이메일 인증을 완료해주세요:
+{verification_url}
+
+이 링크는 24시간 동안 유효합니다.
+
+감사합니다.
+PlanPie 팀
+            """
+            html_message = None
+        
+        send_mail(
+            subject=subject,
+            message=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=html_message,
+            fail_silently=False,
+        )
 
 
 class LoginView(APIView):
@@ -285,3 +354,143 @@ class EmailCheckView(APIView):
             'available': not exists,
             'message': '사용 가능한 이메일입니다.' if not exists else '이미 사용 중인 이메일입니다.'
         })
+
+
+class EmailVerificationView(APIView):
+    """이메일 인증"""
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        token = request.data.get('token')
+        
+        if not token:
+            return Response(
+                {'error': '인증 토큰이 필요합니다.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            verification_token = EmailVerificationToken.objects.get(
+                token=token,
+                is_used=False
+            )
+        except EmailVerificationToken.DoesNotExist:
+            return Response(
+                {'error': '유효하지 않거나 만료된 인증 토큰입니다.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 토큰 만료 확인
+        if verification_token.is_expired():
+            return Response(
+                {'error': '인증 토큰이 만료되었습니다. 재발송을 요청해주세요.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 사용자 인증 완료 처리
+        user = verification_token.user
+        user.is_verified = True
+        user.save(update_fields=['is_verified'])
+        
+        # 토큰 사용 처리
+        verification_token.is_used = True
+        verification_token.save(update_fields=['is_used'])
+        
+        return Response({
+            'message': '이메일 인증이 완료되었습니다.',
+            'user': UserSerializer(user).data
+        })
+
+
+class ResendVerificationEmailView(APIView):
+    """이메일 인증 재발송"""
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        email = request.data.get('email')
+        
+        if not email:
+            return Response(
+                {'error': '이메일을 입력해주세요.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            # 보안을 위해 존재하지 않는 이메일이어도 성공 메시지 반환
+            return Response({
+                'message': '이메일이 발송되었습니다. 받지 못하셨다면 스팸함을 확인해주세요.'
+            })
+        
+        # 이미 인증된 사용자
+        if user.is_verified:
+            return Response({
+                'message': '이미 인증이 완료된 이메일입니다.'
+            })
+        
+        # 인증 이메일 재발송
+        self._send_verification_email(user)
+        
+        return Response({
+            'message': '인증 이메일이 재발송되었습니다. 받지 못하셨다면 스팸함을 확인해주세요.'
+        })
+    
+    def _send_verification_email(self, user):
+        """이메일 인증 메일 발송"""
+        # 기존 미사용 토큰 비활성화
+        EmailVerificationToken.objects.filter(
+            user=user,
+            is_used=False
+        ).update(is_used=True)
+        
+        # 새 토큰 생성
+        token = EmailVerificationToken.generate_token()
+        expires_at = timezone.now() + timedelta(days=1)  # 24시간 유효
+        
+        verification_token = EmailVerificationToken.objects.create(
+            user=user,
+            token=token,
+            expires_at=expires_at
+        )
+        
+        # 이메일 발송
+        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
+        
+        subject = '[PlanPie] 이메일 인증을 완료해주세요'
+        
+        context = {
+            'user': user,
+            'verification_url': verification_url,
+            'token': token,
+        }
+        
+        # HTML 이메일 템플릿 사용 (템플릿이 없으면 간단한 텍스트)
+        try:
+            html_message = render_to_string('accounts/verification_email.html', context)
+            plain_message = strip_tags(html_message)
+        except:
+            # 템플릿이 없으면 간단한 텍스트 메시지
+            plain_message = f"""
+안녕하세요 {user.get_full_name() or user.username}님,
+
+PlanPie 이메일 인증을 완료해주세요.
+
+아래 링크를 클릭하여 이메일 인증을 완료해주세요:
+{verification_url}
+
+이 링크는 24시간 동안 유효합니다.
+
+감사합니다.
+PlanPie 팀
+            """
+            html_message = None
+        
+        send_mail(
+            subject=subject,
+            message=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=html_message,
+            fail_silently=False,
+        )

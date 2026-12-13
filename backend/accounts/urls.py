@@ -25,6 +25,10 @@ urlpatterns = [
     # 유틸리티
     path('check-email/', views.EmailCheckView.as_view(), name='check_email'),
     
+    # 이메일 인증 관련
+    path('verify-email/', views.EmailVerificationView.as_view(), name='verify_email'),
+    path('resend-verification/', views.ResendVerificationEmailView.as_view(), name='resend_verification'),
+    
     # JWT 토큰 관련
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('token/verify/', TokenVerifyView.as_view(), name='token_verify'),

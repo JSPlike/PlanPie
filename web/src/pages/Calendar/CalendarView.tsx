@@ -31,6 +31,7 @@ import CalendarHeader from '../../components/Calendar/CalendarHeader';
 import CalendarLeftSide from '../../components/Calendar/CalendarLeftSide';
 import CalendarGrid from '../../components/Calendar/CalendarGrid';
 import CalendarGridW from '../../components/Calendar/CalendarGridW';
+import CalendarGridD from '../../components/Calendar/CalendarGridD';
 import CalendarRightSide from '../../components/Calendar/CalendarRightSide';
 import ShareLinkSection from '../../components/Calendar/ShareLinkSection';
 import MemberListSection from '../../components/Calendar/MemberListSection';
@@ -87,11 +88,22 @@ const CalendarViewContent: React.FC = () => {
     const savedDateStr = sessionStorage.getItem('calendarCurrentDate');
     if (savedDateStr) {
       const savedDate = new Date(savedDateStr);
+      const now = new Date();
+      
       // 유효한 날짜인지 확인
       if (!isNaN(savedDate.getTime())) {
-        return savedDate;
+        // 저장된 날짜가 현재 달과 같은 달이면 사용, 아니면 현재 날짜로 초기화
+        const savedMonth = savedDate.getMonth();
+        const savedYear = savedDate.getFullYear();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        
+        if (savedMonth === currentMonth && savedYear === currentYear) {
+          return savedDate;
+        }
       }
     }
+    // 저장된 날짜가 없거나 다른 달이면 현재 날짜로 초기화
     return new Date();
   };
   
@@ -627,9 +639,20 @@ const CalendarViewContent: React.FC = () => {
               onShowDateEvents={handleShowDateEvents}
             />
           ) : (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#666' }}>
-              일별 뷰는 아직 구현되지 않았습니다.
-            </div>
+            <CalendarGridD
+              currentDate={currentDate}
+              selectedDate={selectedDate}
+              events={visibleEvents}
+              calendars={calendars}
+              onDateSelect={handleDateSelect}
+              onDateClick={handleDateClick}
+              onTimeSlotClick={handleTimeSlotClick}
+              onEventClick={(event) => {
+                handleEventClick(event);
+              }}
+              onEventDelete={deleteEvent}
+              onShowDateEvents={handleShowDateEvents}
+            />
           )}
         </div>
 
@@ -659,9 +682,9 @@ const CalendarViewContent: React.FC = () => {
 
         {/* OptionRightSide (오른쪽 끝 고정 버튼) */}
         {(() => {
-          const activeCalendars = calendars.filter(cal => calendarVisibility[cal.id] !== false);
-          const currentCalendar = activeCalendars.find(cal => cal.id === selectedCalendarId) || activeCalendars[0];
-          return currentCalendar?.is_admin ? (
+          // 활성화 여부와 관계없이 관리자 권한이 있는 캘린더가 하나라도 있으면 표시
+          const hasAdminCalendar = calendars.some(cal => cal.is_admin);
+          return hasAdminCalendar ? (
             <div className={styles.optionRightSideContainer}>
               <div className={styles.optionButtons}>
                 <button
@@ -696,9 +719,9 @@ const CalendarViewContent: React.FC = () => {
 
         {/* 콘텐츠 섹션 (오른쪽에서 왼쪽으로 슬라이드) */}
         {(() => {
-          const activeCalendars = calendars.filter(cal => calendarVisibility[cal.id] !== false);
-          const currentCalendar = activeCalendars.find(cal => cal.id === selectedCalendarId) || activeCalendars[0];
-          return currentCalendar?.is_admin ? (
+          // 활성화 여부와 관계없이 관리자 권한이 있는 캘린더가 하나라도 있으면 표시
+          const hasAdminCalendar = calendars.some(cal => cal.is_admin);
+          return hasAdminCalendar ? (
             <div className={`${styles.optionContent} ${optionRightSideActive ? styles.open : ''}`}>
               {optionRightSideActive === 'member' && (
                 <div className={styles.optionContentInner}>

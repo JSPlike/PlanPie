@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 import os
+from decouple import config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,13 +22,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-p-33#wti_(i-(t#&ea+y)(7i^$k$uty*(bct!%7!so)iky(&e6'
+# 기존 (26.12.11)
+# SECRET_KEY = 'django-insecure-p-33#wti_(i-(t#&ea+y)(7i^$k$uty*(bct!%7!so)iky(&e6'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# 변경
+SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-p-33#wti_(i-(t#&ea+y)(7i^$k$uty*(bct!%7!so)iky(&e6')
 
-ALLOWED_HOSTS = ['*']  # 개발 환경: 모든 호스트 허용
+# 기존 (26.12.11)
+# DEBUG = True
+
+# 변경
+DEBUG = config('DJANGO_DEBUG', default=True, cast=bool)
+
+# 기존 (26.12.11)
+# ALLOWED_HOSTS = ['*']  # 개발 환경: 모든 호스트 허용
+
+# 변경
+ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='*').split(',')
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = [o for o in config('DJANGO_CSRF_TRUSTED_ORIGINS', default='').split(',') if o]
 
 
 # Application definition
@@ -82,31 +96,48 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
+# 기존 (26.12.11)
+# "LOCATION": "redis://127.0.0.1:6379/1",
+
+# 변경 (CACHES 안 수정)
+# "LOCATION": config('REDIS_URL', default='redis://127.0.0.1:6379/1'),
+
 # holiday data
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
+        "LOCATION": config('REDIS_URL', default='redis://127.0.0.1:6379/1'),
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         }
     }
 }
 
-HOLIDAY_API_KEY = 'NBU363lwCRjoUYzYX8jo83%2Bn%2FLxNbymJhfxrEtEaHI7bJiMLOaJ3SU9sBuP%2Fs64i5d75Gu5ZuuD0TJFJ2s4mWQ%3D%3D'
-
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+# 기존 (26.12.11)
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'plan_pie_db',
+#         'USER': 'postgres',
+#         'PASSWORD': 'postgres',
+#         'HOST': '127.0.0.1',  # 로컬 개발용
+#         # 'HOST': 'db',  # Docker용
+#         'PORT': '5432'
+#     }
+# }
+
+# 변경
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'plan_pie_db',
-        'USER': 'postgres',
-        'PASSWORD': 'postgres',
-        'HOST': '127.0.0.1',  # 로컬 개발용
-        # 'HOST': 'db',  # Docker용
-        'PORT': '5432'
+        'NAME': config('DB_NAME', default='plan_pie_db'),
+        'USER': config('DB_USER', default='postgres'),
+        'PASSWORD': config('DB_PASSWORD', default='postgres'),
+        'HOST': config('DB_HOST', default='127.0.0.1'),
+        'PORT': config('DB_PORT', default='5432'),\
     }
 }
 
@@ -139,7 +170,12 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files
-STATIC_URL = 'static/'
+# 기존 (26.12.11)
+# STATIC_URL = 'static/'
+
+# 변경
+STATIC_URL = config('DJANGO_STATIC_URL', default='static/')
+
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = '/media/'
@@ -157,11 +193,35 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',  # 기본 백엔드 (사용자명 인증)
 ]
 
-FRONTEND_URL = 'https://planpie.com'
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+
+# 이메일 설정
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'noreply@planpie.com')
+
+# 개발 환경에서는 콘솔에 이메일 출력 (선택사항)
+
+# 기존 (26.12.11)
+# if DEBUG and not EMAIL_HOST_USER:
+
+# 변경
+if not EMAIL_HOST_USER:    
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # CORS 설정
 # 개발 환경에서는 모든 origin 허용 (IP 변경에 대응)
-CORS_ALLOW_ALL_ORIGINS = True  # 개발 환경: 모든 origin 허용
+# 기존
+# CORS_ALLOW_ALL_ORIGINS = True  # 개발 환경: 모든 origin 허용
+    
+# 변경
+CORS_ALLOW_ALL_ORIGINS = config('CORS_ALLOW_ALL_ORIGINS', default=True, cast=bool)
+
+
 
 # 프로덕션 환경에서는 특정 origin만 허용
 # CORS_ALLOWED_ORIGINS = [
@@ -181,10 +241,13 @@ REST_FRAMEWORK = {
     # 'PAGE_SIZE': 10,
 }
 
-# TODO:
 # 소셜 로그인 설정 (환경 변수로 관리 권장)
-GOOGLE_CLIENT_ID = 'google-client-id'
-KAKAO_REST_API_KEY = 'kakao-rest-api-key'
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '518366335688-rpbtm7idkkn1vr2live9512i1v6mhl08.apps.googleusercontent.com')
+KAKAO_REST_API_KEY = os.getenv('KAKAO_REST_API_KEY', 'kakao-rest-api-key')
+
+# 공공데이터포털 API 설정
+# 환경 변수에서 가져오며, 기본값은 None (설정되지 않으면 명령어에서 오류 발생)
+DATA_GO_KR_API_KEY = config('DATA_GO_KR_API_KEY', default=None)
 
 # JWT 설정
 SIMPLE_JWT = {

@@ -19,12 +19,13 @@
  */
 
 // src/components/CalendarGrid/CalendarGrid.tsx
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import styles from './CalendarGrid.module.css';
 import { format, parseISO, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek,
   startOfDay, differenceInDays, subDays } from 'date-fns';
-import { Event, Calendar } from '../../types/calendar.types';
+import { Event, Calendar, Holiday } from '../../types/calendar.types';
 import { useCalendarContext } from '../../contexts/CalendarContext';
+import { calendarAPI } from '../../services/calendarApi';
 
 interface CalendarGridProps {
   currentDate: Date;
@@ -75,6 +76,41 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   // getEventColor
 }) => {
   const [hoveredEventId, setHoveredEventId] = React.useState<string | null>(null);
+  const [isWideScreen, setIsWideScreen] = useState(false);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  
+  // 화면 크기 감지
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setIsWideScreen(window.innerWidth >= 1000);
+    };
+    
+    checkScreenSize();
+    window.addEventListener('resize', checkScreenSize);
+    
+    return () => {
+      window.removeEventListener('resize', checkScreenSize);
+    };
+  }, []);
+
+  // 공휴일 데이터 로드
+  useEffect(() => {
+    const loadHolidays = async () => {
+      try {
+        const monthStart = startOfMonth(currentDate);
+        const monthEnd = endOfMonth(currentDate);
+        const response = await calendarAPI.getHolidays({
+          start_date: format(monthStart, 'yyyy-MM-dd'),
+          end_date: format(monthEnd, 'yyyy-MM-dd'),
+        });
+        setHolidays(response.data);
+      } catch (error) {
+        console.error('공휴일 데이터 로드 실패:', error);
+      }
+    };
+    
+    loadHolidays();
+  }, [currentDate]);
   
   // 캘린더 날짜 범위 계산
   const monthStart = startOfMonth(currentDate);
@@ -342,6 +378,10 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
 
           // 주 단위 레이어 할당을 유지하기 위해 일 단위 재매핑 제거
           
+          // 해당 날짜의 공휴일 찾기
+          const dateStr = format(date, 'yyyy-MM-dd');
+          const dayHoliday = holidays.find(h => h.date === dateStr);
+
           // CSS 클래스명 생성
           const getClassNames = (date: Date) => {
             const isOtherMonth = !isCurrentMonth(date);
@@ -357,6 +397,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
               [styles.saturday]: !isOtherMonth && isSaturday,
               [styles.otherSunday]: isOtherMonth && isSunday,
               [styles.otherSaturday]: isOtherMonth && isSaturday,
+              [styles.holiday]: !!dayHoliday && !isOtherMonth,
             };
           };
 
@@ -377,6 +418,11 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                 <div className={styles.dayNumberSub}>
                   {format(date, 'M.d')}
                 </div>
+                {dayHoliday && isCurrentMonth(date) && (
+                  <div className={styles.holidayName} title={dayHoliday.description || dayHoliday.name}>
+                    {dayHoliday.name}
+                  </div>
+                )}
               </div>
               
               {/* 이벤트 바들 표시 */}
@@ -418,16 +464,19 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                         ${isHovered ? styles.hovered : ''}
                       `}
                       style={{
-                        backgroundColor: (isAllDay || bar.width > 1) 
-                          ? eventColor 
-                          : eventColor.includes('rgb') 
-                            ? eventColor.replace('rgb(', 'rgba(').replace(')', ', 0.1)')
-                            : `${eventColor}1A`,
-                        color: (isAllDay || bar.width > 1) ? 'white' : eventColor,
+                        backgroundColor: isWideScreen && !isAllDay
+                          ? 'transparent'
+                          : (isAllDay || bar.width > 1) 
+                            ? eventColor 
+                            : eventColor.includes('rgb') 
+                              ? eventColor.replace('rgb(', 'rgba(').replace(')', ', 0.1)')
+                              : `${eventColor}1A`,
+                        color: isWideScreen && !isAllDay
+                          ? '#333'
+                          : (isAllDay || bar.width > 1) ? 'white' : eventColor,
                         fontWeight: isTemp ? '700' : '300',
                         top: `${bar.layer * LAYER_ROW_HEIGHT_PX}px`,
                         height: `${LAYER_ROW_HEIGHT_PX - 6}px`,
-                        transform: isHovered ? 'translateY(-1px)' : 'none',
                         zIndex: isHovered ? 15 : 10,
                       }}
                       onMouseEnter={() => setHoveredEventId(bar.event.id)}
@@ -439,12 +488,24 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                         }
                       }}
                     >
+                      {/* 1000px 이상일 때: 왼쪽에 색상 원 표시 (종일이 아닌 이벤트만) */}
+                      {isWideScreen && !isAllDay && showText && (
+                        <span 
+                          className={styles.eventColorDot}
+                          style={{ backgroundColor: eventColor }}
+                        />
+                      )}
                       <span className={styles.eventTitle}>
                         {showText ? 
                           (isTemp ? tempEvent?.title || 'New Event' : bar.event.title) : 
                           ''
                         }
                       </span>
+                      {!isAllDay && showText && (
+                        <span className={styles.eventTime}>
+                          {format(parseISO(bar.event.start_date), 'h:mm a')}
+                        </span>
+                      )}
                     </div>
                   );
                 })}

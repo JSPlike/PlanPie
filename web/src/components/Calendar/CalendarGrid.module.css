@@ -169,6 +169,25 @@
     line-height: 1;
     margin-top: 2px;
   }
+
+  .holidayName {
+    font-size: 9px;
+    font-weight: 500;
+    color: #ff6b6b;
+    line-height: 1.2;
+    margin-top: 2px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    padding: 0 2px;
+  }
+
+  .dayCell.holiday .dayNumberMain {
+    color: #ff6b6b;
+    font-weight: 600;
+  }
   
   .dayEvents {
     display: block; /* absolute children stack; vertical spacing controlled by top in JS */
@@ -204,13 +223,16 @@
     left: 0;
     right: 0;
     width: auto;
-    transition: transform 0.1s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none;
   }
 
   /* 통합 호버 효과 - JavaScript로 제어 */
   .eventBar.hovered {
-    transform: translateY(-1px);
+    transform: translateY(-2px) scale(1.02);
     z-index: 15;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
 
   /* 오른쪽으로 계속되는 바 - 오른쪽 border 덮기 */
@@ -273,14 +295,33 @@
     opacity: 0.8;
   } */
 
+  .eventColorDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-right: 6px;
+    user-select: none; /* 텍스트 선택 방지 */
+  }
+
   .eventTitle {
     flex: 1;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     user-select: none; /* 텍스트 선택 방지 */
+  }
+
+  .eventTime {
+    font-size: 11px;
+    font-weight: 400;
+    margin-left: auto;
+    padding-left: 6px;
+    flex-shrink: 0;
+    user-select: none; /* 텍스트 선택 방지 */
+    opacity: 0.9;
   }
   
   .deleteButton {

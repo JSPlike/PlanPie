@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 // Auth Pages
 import Login from '../pages/Auth/Login';
 import Register from '../pages/Auth/Register';
+import VerifyEmail from '../pages/Auth/VerifyEmail';
 
 // Calendar Pages
 import CalendarList from '../pages/Calendar/CalendarList';
@@ -17,6 +18,9 @@ import InviteCalendarPage from '../pages/Calendar/InviteCalendarPage';
 import PrivateRoute from '../components/Common/PrivateRoute';
 import NotFound from '../pages/NotFound';
 import Calendar from '../pages/Calendar/CalendarView';
+
+// Profile Pages
+import ProfileDetail from '../pages/Profile/ProfileDetail';
 
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -35,6 +39,10 @@ const AppRoutes: React.FC = () => {
         element={
           isAuthenticated ? <Navigate to="/" replace /> : <Register />
         } 
+      />
+      <Route 
+        path="/verify-email" 
+        element={<VerifyEmail />} 
       />
 
       {/* Root Route - 캘린더 체크 후 적절한 페이지로 */}
@@ -94,6 +102,16 @@ const AppRoutes: React.FC = () => {
         element={
           <PrivateRoute>
             <JoinCalendar type="invitation" />
+          </PrivateRoute>
+        } 
+      />
+
+      {/* Profile Routes */}
+      <Route 
+        path="/profile" 
+        element={
+          <PrivateRoute>
+            <ProfileDetail />
           </PrivateRoute>
         } 
       />

@@ -160,3 +160,73 @@ export interface CalendarFilters {
 export interface CalendarWithVisibility extends Calendar {
   isVisible: boolean;  // 로컬 상태 (DB 저장 X)
 }
+
+// 체크리스트 항목 타입
+export interface ChecklistItem {
+  id: string;
+  title: string;
+  is_completed: boolean;
+  order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// 체크리스트 타입
+export interface Checklist {
+  id: string | null;
+  calendar: string;
+  date: string;
+  items: ChecklistItem[];
+  completion_rate: number;
+  created_by?: User | null;
+  can_edit: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// 체크리스트 통계 타입
+export interface ChecklistStats {
+  date?: string;
+  week_start?: string;
+  week_end?: string;
+  completion_rate: number;
+  total_items: number;
+  completed_items: number;
+}
+
+// 체크리스트 요청 타입
+export interface CreateChecklistRequest {
+  calendar: string;
+  date: string;
+}
+
+export interface CreateChecklistItemRequest {
+  title: string;
+  order?: number;
+}
+
+export interface UpdateChecklistItemRequest {
+  title?: string;
+  is_completed?: boolean;
+  order?: number;
+}
+
+// 공휴일 타입
+export interface Holiday {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD 형식
+  holiday_type: 'national' | 'temporary' | 'anniversary';
+  is_public_holiday: boolean;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// 공휴일 필터 타입
+export interface HolidayFilters {
+  start_date?: string;
+  end_date?: string;
+  year?: number;
+  type?: 'national' | 'temporary' | 'anniversary';
+}

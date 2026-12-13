@@ -5,12 +5,19 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from django.db import models
 from django.shortcuts import get_object_or_404
-from .models import Calendar, CalendarTag, CalendarMember, Event
+from django.utils import timezone
+from datetime import datetime, timedelta
+from .models import Calendar, CalendarTag, CalendarMember, Event, Checklist, ChecklistItem, Holiday
 from .serializers import (
     CalendarSerializer,
     CalendarTagSerializer,
     CalendarMemberSerializer,
     EventSerializer,
+    ChecklistSerializer,
+    ChecklistItemSerializer,
+    ChecklistItemCreateSerializer,
+    ChecklistStatsSerializer,
+    HolidaySerializer,
 )
 
 class CalendarViewSet(viewsets.ModelViewSet):
@@ -266,3 +273,302 @@ class EventViewSet(viewsets.ModelViewSet):
         events = self.get_queryset().filter(calendar_id=calendar_id)
         serializer = self.get_serializer(events, many=True)
         return Response(serializer.data)
+
+
+class ChecklistViewSet(viewsets.ModelViewSet):
+    """체크리스트 ViewSet"""
+    serializer_class = ChecklistSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_queryset(self):
+        """사용자가 접근 가능한 체크리스트만 반환"""
+        user = self.request.user
+        return Checklist.objects.filter(
+            calendar__in=Calendar.objects.filter(
+                models.Q(owner=user) | 
+                models.Q(members__user=user)
+            )
+        ).distinct()
+    
+    def perform_create(self, serializer):
+        """체크리스트 생성 시 생성자 설정"""
+        serializer.save(created_by=self.request.user)
+    
+    @action(detail=False, methods=['get'])
+    def by_date(self, request):
+        """날짜로 체크리스트 조회"""
+        date_str = request.query_params.get('date')
+        calendar_id = request.query_params.get('calendar_id')
+        
+        if not date_str:
+            return Response(
+                {'error': 'date 파라미터가 필요합니다.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return Response(
+                {'error': '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        queryset = self.get_queryset().filter(date=date)
+        
+        if calendar_id:
+            queryset = queryset.filter(calendar_id=calendar_id)
+        
+        checklist = queryset.first()
+        
+        if checklist:
+            serializer = self.get_serializer(checklist)
+            return Response(serializer.data)
+        else:
+            # 체크리스트가 없으면 빈 응답 반환
+            return Response({
+                'id': None,
+                'calendar': calendar_id,
+                'date': date_str,
+                'items': [],
+                'completion_rate': 0,
+                'created_by': None,
+                'can_edit': True,
+            })
+    
+    @action(detail=True, methods=['post'])
+    def add_item(self, request, pk=None):
+        """체크리스트 항목 추가"""
+        checklist = self.get_object()
+        
+        if not checklist.can_edit(request.user):
+            return Response(
+                {'error': '권한이 없습니다.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        serializer = ChecklistItemCreateSerializer(data=request.data)
+        if serializer.is_valid():
+            item = serializer.save(checklist=checklist)
+            return Response(ChecklistItemSerializer(item).data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    @action(detail=True, methods=['put'])
+    def update_item(self, request, pk=None):
+        """체크리스트 항목 수정"""
+        checklist = self.get_object()
+        item_id = request.data.get('item_id')
+        
+        if not checklist.can_edit(request.user):
+            return Response(
+                {'error': '권한이 없습니다.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        try:
+            item = checklist.items.get(id=item_id)
+        except ChecklistItem.DoesNotExist:
+            return Response(
+                {'error': '항목을 찾을 수 없습니다.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        serializer = ChecklistItemSerializer(item, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    @action(detail=True, methods=['delete'])
+    def delete_item(self, request, pk=None):
+        """체크리스트 항목 삭제"""
+        checklist = self.get_object()
+        item_id = request.query_params.get('item_id')
+        
+        if not checklist.can_edit(request.user):
+            return Response(
+                {'error': '권한이 없습니다.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        try:
+            item = checklist.items.get(id=item_id)
+            item.delete()
+            return Response({'message': '항목이 삭제되었습니다.'}, status=status.HTTP_204_NO_CONTENT)
+        except ChecklistItem.DoesNotExist:
+            return Response(
+                {'error': '항목을 찾을 수 없습니다.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+    
+    @action(detail=True, methods=['patch'])
+    def toggle_item(self, request, pk=None):
+        """체크리스트 항목 완료 토글"""
+        checklist = self.get_object()
+        item_id = request.data.get('item_id')
+        
+        if not checklist.can_edit(request.user):
+            return Response(
+                {'error': '권한이 없습니다.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        try:
+            item = checklist.items.get(id=item_id)
+            item.is_completed = not item.is_completed
+            item.save()
+            return Response(ChecklistItemSerializer(item).data)
+        except ChecklistItem.DoesNotExist:
+            return Response(
+                {'error': '항목을 찾을 수 없습니다.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+    
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        """체크리스트 통계 조회"""
+        calendar_id = request.query_params.get('calendar_id')
+        period = request.query_params.get('period', 'week')  # 'day', 'week', 'month'
+        
+        if not calendar_id:
+            return Response(
+                {'error': 'calendar_id 파라미터가 필요합니다.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 캘린더 권한 확인
+        try:
+            calendar = Calendar.objects.get(id=calendar_id)
+            if not calendar.can_edit_event(request.user):
+                return Response(
+                    {'error': '권한이 없습니다.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+        except Calendar.DoesNotExist:
+            return Response(
+                {'error': '캘린더를 찾을 수 없습니다.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        today = timezone.now().date()
+        
+        if period == 'day':
+            # 일별 통계 (오늘)
+            checklists = Checklist.objects.filter(
+                calendar_id=calendar_id,
+                date=today
+            )
+            stats = []
+            for checklist in checklists:
+                stats.append({
+                    'date': checklist.date.isoformat(),
+                    'completion_rate': checklist.completion_rate,
+                    'total_items': checklist.items.count(),
+                    'completed_items': checklist.items.filter(is_completed=True).count(),
+                })
+            return Response(stats)
+        
+        elif period == 'week':
+            # 주별 통계 (이번 주)
+            start_date = today - timedelta(days=today.weekday())
+            end_date = start_date + timedelta(days=6)
+            checklists = Checklist.objects.filter(
+                calendar_id=calendar_id,
+                date__range=[start_date, end_date]
+            ).order_by('date')
+            
+            stats = []
+            for i in range(7):
+                date = start_date + timedelta(days=i)
+                checklist = checklists.filter(date=date).first()
+                if checklist:
+                    stats.append({
+                        'date': date.isoformat(),
+                        'completion_rate': checklist.completion_rate,
+                        'total_items': checklist.items.count(),
+                        'completed_items': checklist.items.filter(is_completed=True).count(),
+                    })
+                else:
+                    stats.append({
+                        'date': date.isoformat(),
+                        'completion_rate': 0,
+                        'total_items': 0,
+                        'completed_items': 0,
+                    })
+            return Response(stats)
+        
+        elif period == 'month':
+            # 월별 통계 (이번 달)
+            start_date = today.replace(day=1)
+            if start_date.month == 12:
+                end_date = start_date.replace(year=start_date.year + 1, month=1) - timedelta(days=1)
+            else:
+                end_date = start_date.replace(month=start_date.month + 1) - timedelta(days=1)
+            
+            checklists = Checklist.objects.filter(
+                calendar_id=calendar_id,
+                date__range=[start_date, end_date]
+            ).order_by('date')
+            
+            # 주 단위로 그룹화
+            stats = []
+            current_week_start = start_date - timedelta(days=start_date.weekday())
+            
+            while current_week_start <= end_date:
+                week_end = current_week_start + timedelta(days=6)
+                week_checklists = checklists.filter(
+                    date__range=[current_week_start, week_end]
+                )
+                
+                total_items = sum(c.items.count() for c in week_checklists)
+                completed_items = sum(c.items.filter(is_completed=True).count() for c in week_checklists)
+                completion_rate = int((completed_items / total_items * 100)) if total_items > 0 else 0
+                
+                stats.append({
+                    'week_start': current_week_start.isoformat(),
+                    'week_end': week_end.isoformat(),
+                    'completion_rate': completion_rate,
+                    'total_items': total_items,
+                    'completed_items': completed_items,
+                })
+                
+                current_week_start += timedelta(days=7)
+            
+            return Response(stats)
+        
+        return Response(
+            {'error': 'period는 day, week, month 중 하나여야 합니다.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+class HolidayViewSet(viewsets.ReadOnlyModelViewSet):
+    """공휴일 ViewSet (읽기 전용)"""
+    serializer_class = HolidaySerializer
+    permission_classes = [AllowAny]  # 인증 없이도 조회 가능
+    pagination_class = None
+    
+    def get_queryset(self):
+        """공휴일 목록 조회 (날짜 범위 필터링 가능)"""
+        queryset = Holiday.objects.all()
+        
+        # 날짜 범위 필터링
+        start_date = self.request.query_params.get('start_date', None)
+        end_date = self.request.query_params.get('end_date', None)
+        
+        if start_date:
+            queryset = queryset.filter(date__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(date__lte=end_date)
+        
+        # 년도 필터링
+        year = self.request.query_params.get('year', None)
+        if year:
+            queryset = queryset.filter(date__year=year)
+        
+        # 공휴일 유형 필터링
+        holiday_type = self.request.query_params.get('type', None)
+        if holiday_type:
+            queryset = queryset.filter(holiday_type=holiday_type)
+        
+        return queryset.order_by('date')

@@ -6,6 +6,7 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 import uuid
 
 #
@@ -51,6 +52,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True, verbose_name='프로필 이미지')
     profile_image_url = models.URLField(max_length=500, blank=True, verbose_name='프로필 이미지 URL')  # 소셜 프로필 이미지
     birth_date = models.DateField(null=True, blank=True, verbose_name='생년월일')
+    birth_date_public = models.BooleanField(default=False, verbose_name='생년월일 공개 여부')
+    status_message = models.CharField(max_length=100, blank=True, verbose_name='상태 메시지')
   
     # 소셜 로그인 정보
     login_method = models.CharField(
@@ -166,3 +169,34 @@ class SocialAccount(models.Model):
 
     def __str__(self):
         return f'{self.user} - {self.provider}'
+
+
+class EmailVerificationToken(models.Model):
+    """이메일 인증 토큰"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_verification_tokens')
+    token = models.CharField(max_length=100, unique=True, verbose_name='인증 토큰')
+    is_used = models.BooleanField(default=False, verbose_name='사용 여부')
+    expires_at = models.DateTimeField(verbose_name='만료일')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='생성일')
+    
+    class Meta:
+        verbose_name = '이메일 인증 토큰'
+        verbose_name_plural = '이메일 인증 토큰들'
+        db_table = 'email_verification_tokens'
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return f'{self.user.email} - {self.token[:10]}...'
+    
+    @classmethod
+    def generate_token(cls):
+        """고유한 토큰 생성"""
+        return get_random_string(64)
+    
+    def is_expired(self):
+        """토큰 만료 여부 확인"""
+        return timezone.now() > self.expires_at
+    
+    def is_valid(self):
+        """토큰 유효성 확인"""
+        return not self.is_used and not self.is_expired()

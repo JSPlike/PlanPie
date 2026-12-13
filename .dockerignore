@@ -1,0 +1,11 @@
+**/node_modules
+**/venv
+**/__pycache__
+**/*.pyc
+**/.env
+web/build
+backend/media
+backend/staticfiles
+mobile
+.git
+deploy/.env
