@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+# TODO: 커밋 전 scripts/guard.sh + 포맷/린트 실행 (git config core.hooksPath .githooks 로 등록)

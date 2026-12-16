@@ -1,0 +1,1 @@
+# TODO: CI 최종 게이트: PR마다 make verify 실행 (내용 작성 후 ci.yml로 이름 변경)
