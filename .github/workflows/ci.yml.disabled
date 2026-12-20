@@ -1,1 +1,50 @@
-# TODO: CI 최종 게이트: PR마다 make verify 실행 (내용 작성 후 ci.yml로 이름 변경)
+# CI 최종 게이트 — PR마다 scripts/verify.sh 실행
+# 아직 비활성 상태다. 활성화하려면 파일 이름을 ci.yml로 바꾼다 (backlog T-039).
+# 활성화 전 확인: verify.sh가 로컬에서 통과해야 한다 (현재 기준선은 docs/progress.md 참고).
+# Jenkins로 통일하려면 이 파일 대신 Jenkinsfile에 같은 단계를 추가한다.
+
+name: verify
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: plan_pie_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: backend 의존성
+        run: |
+          python -m venv backend/venv
+          backend/venv/bin/pip install -r backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: web 의존성
+        run: npm ci
+        working-directory: web
+
+      - name: 검증
+        run: bash scripts/verify.sh
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings_local

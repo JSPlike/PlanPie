@@ -1,2 +1,9 @@
 #!/usr/bin/env bash
-# TODO: 커밋 전 scripts/guard.sh + 포맷/린트 실행 (git config core.hooksPath .githooks 로 등록)
+# 커밋 전 자동 검사 (모든 에이전트·사람 공통)
+# 등록(저장소 clone 후 1회): git config core.hooksPath .githooks
+#
+# 빠른 검사만 수행한다. 테스트 전체는 커밋 전에 직접 `bash scripts/verify.sh` 실행.
+# 포맷터(black/prettier)는 의존성 추가 승인 후 이 파일에 추가한다.
+
+ROOT="$(git rev-parse --show-toplevel)"
+bash "$ROOT/scripts/guard.sh" || exit 1
