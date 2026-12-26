@@ -1,3 +1,6 @@
+import logging
+from smtplib import SMTPException
+
 from rest_framework import status, generics
 from rest_framework.views import APIView
 from rest_framework.decorators import action
@@ -12,19 +15,68 @@ from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from django.conf import settings
 from datetime import timedelta
+from . import signup
+from .authentication import EmailNotVerified
 from .models import User, SocialAccount, EmailVerificationToken
 from .serializers import (
     UserSerializer, 
     RegisterSerializer, 
+    SignupEmailSerializer,
+    SignupCodeSerializer,
     LoginSerializer, 
     SocialLoginSerializer,
     UpdateProfileSerializer,
     ChangePasswordSerializer,
 )
 
+logger = logging.getLogger(__name__)
+
+
+class SignupEmailCodeView(APIView):
+    """회원가입 1단계: 이메일로 인증번호 발송"""
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        serializer = SignupEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        try:
+            signup.send_code(serializer.validated_data['email'])
+        except signup.ResendTooSoon:
+            return Response(
+                {'email': ['인증번호는 1분에 한 번만 받을 수 있습니다. 잠시 후 다시 시도해주세요.']},
+                status=status.HTTP_429_TOO_MANY_REQUESTS
+            )
+        except (SMTPException, OSError):
+            logger.exception('가입 인증번호 메일 발송 실패')
+            return Response(
+                {'email': ['인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해주세요.']},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        
+        return Response({'message': '인증번호를 발송했습니다. 메일함을 확인해주세요.'})
+
+
+class SignupEmailVerifyView(APIView):
+    """회원가입 2단계: 인증번호 확인 후 가입 토큰 발급"""
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        serializer = SignupCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        token = signup.verify_code(**serializer.validated_data)
+        if not token:
+            return Response(
+                {'code': ['인증번호가 올바르지 않거나 만료되었습니다. 계속 실패하면 인증번호를 다시 받아주세요.']},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        return Response({'verification_token': token})
+
 
 class RegisterView(APIView):
-    """회원가입"""
+    """회원가입 3단계: 이메일 인증을 마친 사용자 생성"""
     permission_classes = [AllowAny]
     
     @transaction.atomic
@@ -33,9 +85,6 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         
-        # 이메일 인증 토큰 생성 및 발송
-        self._send_verification_email(user)
-        
         # JWT 토큰 생성
         refresh = RefreshToken.for_user(user)
         
@@ -43,67 +92,8 @@ class RegisterView(APIView):
             'user': UserSerializer(user).data,
             'access': str(refresh.access_token),
             'refresh': str(refresh),
-            'message': '회원가입이 완료되었습니다. 이메일을 확인하여 인증을 완료해주세요.',
+            'message': '회원가입이 완료되었습니다.',
         }, status=status.HTTP_201_CREATED)
-    
-    def _send_verification_email(self, user):
-        """이메일 인증 메일 발송"""
-        # 기존 미사용 토큰 비활성화
-        EmailVerificationToken.objects.filter(
-            user=user,
-            is_used=False
-        ).update(is_used=True)
-        
-        # 새 토큰 생성
-        token = EmailVerificationToken.generate_token()
-        expires_at = timezone.now() + timedelta(days=1)  # 24시간 유효
-        
-        verification_token = EmailVerificationToken.objects.create(
-            user=user,
-            token=token,
-            expires_at=expires_at
-        )
-        
-        # 이메일 발송
-        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
-        
-        subject = '[PlanPie] 이메일 인증을 완료해주세요'
-        
-        context = {
-            'user': user,
-            'verification_url': verification_url,
-            'token': token,
-        }
-        
-        # HTML 이메일 템플릿 사용 (템플릿이 없으면 간단한 텍스트)
-        try:
-            html_message = render_to_string('accounts/verification_email.html', context)
-            plain_message = strip_tags(html_message)
-        except:
-            # 템플릿이 없으면 간단한 텍스트 메시지
-            plain_message = f"""
-안녕하세요 {user.get_full_name() or user.username}님,
-
-PlanPie 회원가입을 환영합니다!
-
-아래 링크를 클릭하여 이메일 인증을 완료해주세요:
-{verification_url}
-
-이 링크는 24시간 동안 유효합니다.
-
-감사합니다.
-PlanPie 팀
-            """
-            html_message = None
-        
-        send_mail(
-            subject=subject,
-            message=plain_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            html_message=html_message,
-            fail_silently=False,
-        )
 
 
 class LoginView(APIView):
@@ -114,8 +104,11 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
-        print('로그인 요청')
-        print(request.data)
+        
+        # 이메일 인증을 완료한 사용자만 로그인 가능
+        if not user.is_verified:
+            raise EmailNotVerified()
+        
         # 마지막 로그인 시간 업데이트
         user.update_last_login()
         
@@ -146,6 +139,9 @@ class SocialLoginView(APIView):
         # 소셜 계정으로 사용자 찾기 또는 생성
         user = self._get_or_create_user(provider, social_id, user_info, access_token)
         
+        if not user.is_verified:
+            self._verify_by_provider(user, user_info)
+        
         # 마지막 로그인 시간 업데이트
         user.update_last_login()
         
@@ -157,6 +153,18 @@ class SocialLoginView(APIView):
             'access': str(refresh.access_token),
             'refresh': str(refresh),
         })
+    
+    def _verify_by_provider(self, user, user_info):
+        """소셜 제공자가 같은 이메일을 인증했다면 이메일 인증을 완료 처리"""
+        if not (user_info.get('is_verified') and user_info.get('email') == user.email):
+            # 예외로 트랜잭션이 롤백되어 소셜 계정 연결도 남지 않는다
+            raise EmailNotVerified()
+        
+        user.is_verified = True
+        # 인증 전에 설정된 비밀번호는 이메일 소유자가 만든 것인지 알 수 없으므로
+        # 무효화한다 (타인이 미리 가입해 둔 계정으로 접근하는 것을 방지)
+        user.set_unusable_password()
+        user.save(update_fields=['is_verified', 'password'])
     
     def _get_or_create_user(self, provider, social_id, user_info, access_token):
         """소셜 계정으로 사용자 찾기 또는 생성"""

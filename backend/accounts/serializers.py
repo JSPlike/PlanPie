@@ -2,6 +2,7 @@ from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.conf import settings
 from .models import User, SocialAccount
+from .signup import is_valid_signup_token
 import requests
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -13,24 +14,45 @@ class UserSerializer(serializers.ModelSerializer):
                  'profile_image', 'profile_image_url', 'birth_date', 
                  'birth_date_public', 'status_message', 'phone_number', 
                  'login_method', 'is_verified', 'date_joined')
-        read_only_fields = ('id', 'date_joined', 'login_method')
+        # email을 직접 바꾸면 인증을 우회할 수 있으므로 is_verified와 함께 읽기 전용
+        read_only_fields = ('id', 'email', 'date_joined', 'login_method', 'is_verified')
+
+class SignupEmailSerializer(serializers.Serializer):
+    """가입 인증번호를 받을 이메일"""
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        value = User.objects.normalize_email(value)
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError('이미 사용 중인 이메일입니다.')
+        return value
+
+class SignupCodeSerializer(SignupEmailSerializer):
+    code = serializers.CharField(max_length=6)
 
 class RegisterSerializer(serializers.ModelSerializer):
+    verification_token = serializers.CharField(write_only=True)
     password = serializers.CharField(write_only=True, required=True, min_length=8)
     password2 = serializers.CharField(write_only=True, required=True)
 
     class Meta:
         model = User
-        fields = ('email', 'username', 'password', 'password2', 'first_name', 'last_name')
+        fields = ('email', 'username', 'password', 'password2', 'first_name', 'last_name', 'verification_token')
+        extra_kwargs = {'email': {'required': True, 'allow_null': False, 'allow_blank': False}}
 
     def validate(self, attrs):
+        attrs['email'] = User.objects.normalize_email(attrs['email'])
+        if not is_valid_signup_token(attrs.pop('verification_token'), attrs['email']):
+            raise serializers.ValidationError({
+                'verification_token': '이메일 인증이 만료되었거나 유효하지 않습니다. 다시 인증해주세요.'
+            })
         if attrs['password'] != attrs['password2']:
             raise serializers.ValidationError({"password": "비밀번호가 일치하지 않습니다."})
         return attrs
 
     def create(self, validated_data):
         validated_data.pop('password2')
-        user = User.objects.create_user(**validated_data)
+        user = User.objects.create_user(is_verified=True, **validated_data)
         return user
 
 class LoginSerializer(serializers.Serializer):

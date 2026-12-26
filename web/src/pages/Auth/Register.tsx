@@ -16,13 +16,17 @@ const Register: React.FC = () => {
     password2: '',
     first_name: '',
     last_name: '',
+    verification_token: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showPassword2, setShowPassword2] = useState<boolean>(false);
   const [agreeTerms, setAgreeTerms] = useState<boolean>(false);
-  const [step, setStep] = useState<number>(1); // 단계별 회원가입
+  const [step, setStep] = useState<number>(1); // 1: 이메일 인증, 2: 기본 정보, 3: 보안 설정
+  const [codeSent, setCodeSent] = useState<boolean>(false);
+  const [code, setCode] = useState<string>('');
+  const [notice, setNotice] = useState<string>('');
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const { name, value } = e.target;
@@ -30,6 +34,8 @@ const Register: React.FC = () => {
       ...prev,
       [name]: value,
     }));
+    // 이메일을 바꾸면 처음부터 다시 인증
+    if (name === 'email') resetVerification();
     // 해당 필드 에러 클리어
     if (errors[name]) {
       setErrors(prev => ({
@@ -39,14 +45,55 @@ const Register: React.FC = () => {
     }
   };
 
-  const validateStep1 = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    
-    if (!formData.email) {
-      newErrors.email = '이메일을 입력해주세요.';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = '올바른 이메일 형식이 아닙니다.';
+  const resetVerification = (): void => {
+    setCodeSent(false);
+    setCode('');
+    setNotice('');
+    setFormData(prev => ({ ...prev, verification_token: '' }));
+  };
+
+  const sendCode = async (): Promise<void> => {
+    if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      setErrors({ email: '올바른 이메일을 입력해주세요.' });
+      return;
     }
+
+    setLoading(true);
+    setErrors({});
+    setNotice('');
+    try {
+      const response = await authAPI.sendSignupCode(formData.email);
+      setCodeSent(true);
+      setCode('');
+      setNotice(response.data.message);
+    } catch (error: any) {
+      setErrors({ email: error.response?.data?.email?.[0] || '인증번호 발송에 실패했습니다. 다시 시도해주세요.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyCode = async (): Promise<void> => {
+    setLoading(true);
+    setErrors({});
+    try {
+      const response = await authAPI.verifySignupCode(formData.email, code);
+      setFormData(prev => ({ ...prev, verification_token: response.data.verification_token }));
+      setNotice('');
+      setStep(2);
+    } catch (error: any) {
+      const data = error.response?.data;
+      setErrors({
+        email: data?.email?.[0] || '',
+        code: data?.code?.[0] || (data?.email ? '' : '인증번호 확인에 실패했습니다. 다시 시도해주세요.'),
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const validateBasicInfo = (): boolean => {
+    const newErrors: Record<string, string> = {};
     
     if (!formData.username) {
       newErrors.username = '사용자명을 입력해주세요.';
@@ -58,7 +105,7 @@ const Register: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const validateStep2 = (): boolean => {
+  const validatePassword = (): boolean => {
     const newErrors: Record<string, string> = {};
     
     if (!formData.password) {
@@ -81,25 +128,21 @@ const Register: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleNextStep = (): void => {
-    if (step === 1 && validateStep1()) {
-      setStep(2);
-    }
-  };
-
-  const handlePrevStep = (): void => {
-    setStep(1);
-  };
-
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    if (loading) return;
     
     if (step === 1) {
-      handleNextStep();
+      await (codeSent ? verifyCode() : sendCode());
       return;
     }
     
-    if (!validateStep2()) {
+    if (step === 2) {
+      if (validateBasicInfo()) setStep(3);
+      return;
+    }
+    
+    if (!validatePassword()) {
       return;
     }
 
@@ -108,21 +151,23 @@ const Register: React.FC = () => {
 
     try {
       const response = await authAPI.register(formData);
-      const { access, refresh, user, message } = response.data;
+      const { access, refresh } = response.data;
       
       localStorage.setItem('access_token', access);
       localStorage.setItem('refresh_token', refresh);
-      
-      // 이메일 인증 안내 메시지 표시
-      if (message) {
-        alert(message);
-      }
-      
-      // 이메일 인증 페이지로 리다이렉트
-      navigate('/verify-email?email=' + encodeURIComponent(user.email || formData.email));
+      navigate('/calendars');
     } catch (error: any) {
-      if (error.response?.data) {
-        setErrors(error.response.data);
+      const data = error.response?.data;
+      if (data?.verification_token || data?.email) {
+        // 인증이 만료됐거나 이미 가입된 이메일이면 인증 단계부터 다시 진행
+        resetVerification();
+        setErrors({ email: [data.verification_token || data.email].flat()[0] });
+        setStep(1);
+      } else if (data?.username) {
+        setErrors({ username: [data.username].flat()[0] });
+        setStep(2);
+      } else if (data && typeof data === 'object') {
+        setErrors(data);
       } else {
         setErrors({ general: '회원가입에 실패했습니다. 다시 시도해주세요.' });
       }
@@ -165,11 +210,16 @@ const Register: React.FC = () => {
           <div className="steps-indicator">
             <div className={`step ${step >= 1 ? 'active' : ''}`}>
               <span className="step-number">1</span>
-              <span className="step-label">기본 정보</span>
+              <span className="step-label">이메일 인증</span>
             </div>
             <div className="step-line"></div>
             <div className={`step ${step >= 2 ? 'active' : ''}`}>
               <span className="step-number">2</span>
+              <span className="step-label">기본 정보</span>
+            </div>
+            <div className="step-line"></div>
+            <div className={`step ${step >= 3 ? 'active' : ''}`}>
+              <span className="step-number">3</span>
               <span className="step-label">보안 설정</span>
             </div>
           </div>
@@ -210,14 +260,14 @@ const Register: React.FC = () => {
           <div className="register-header">
             <h2>회원가입</h2>
             <p>
-              {step === 1 ? '기본 정보를 입력해주세요' : '보안 설정을 완료해주세요'}
+              {step === 1 ? '먼저 이메일을 인증해주세요' : step === 2 ? '기본 정보를 입력해주세요' : '보안 설정을 완료해주세요'}
             </p>
           </div>
           
           <form onSubmit={handleSubmit} className="register-form">
             {step === 1 ? (
               <>
-                {/* Step 1: 기본 정보 */}
+                {/* Step 1: 이메일 인증 */}
                 <div className="form-group">
                   <label htmlFor="email">이메일 *</label>
                   <div className="input-wrapper">
@@ -238,6 +288,52 @@ const Register: React.FC = () => {
                     />
                   </div>
                   {errors.email && <span className="field-error">{errors.email}</span>}
+                  {notice && <span className="success-message">{notice}</span>}
+                </div>
+
+                {codeSent && (
+                  <div className="form-group">
+                    <label htmlFor="code">인증번호 *</label>
+                    <input
+                      type="text"
+                      id="code"
+                      name="code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="6자리 숫자"
+                      value={code}
+                      onChange={(e) => {
+                        setCode(e.target.value.replace(/\D/g, ''));
+                        if (errors.code) setErrors({});
+                      }}
+                      className={`auth-form-input ${errors.code ? 'error' : ''}`}
+                    />
+                    {errors.code && <span className="field-error">{errors.code}</span>}
+                  </div>
+                )}
+
+                <div className={codeSent ? 'button-group' : ''}>
+                  {codeSent && (
+                    <button type="button" onClick={sendCode} disabled={loading} className="back-button">
+                      다시 받기
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={loading || (codeSent && code.length !== 6)}
+                    className="submit-button"
+                  >
+                    {loading ? '처리 중...' : codeSent ? '인증 확인' : '인증번호 받기'}
+                  </button>
+                </div>
+              </>
+            ) : step === 2 ? (
+              <>
+                {/* Step 2: 기본 정보 */}
+                <div className="form-group">
+                  <label>이메일</label>
+                  <span className="success-message">✓ {formData.email} 인증 완료</span>
                 </div>
 
                 <div className="form-group">
@@ -303,7 +399,7 @@ const Register: React.FC = () => {
               </>
             ) : (
               <>
-                {/* Step 2: 보안 설정 */}
+                {/* Step 3: 보안 설정 */}
                 <div className="form-group">
                   <label htmlFor="password">비밀번호 *</label>
                   <div className="input-wrapper">
@@ -405,7 +501,7 @@ const Register: React.FC = () => {
                 <div className="button-group">
                   <button 
                     type="button"
-                    onClick={handlePrevStep}
+                    onClick={() => setStep(2)}
                     className="back-button"
                   >
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none">

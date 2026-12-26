@@ -1,5 +1,5 @@
 // src/pages/Auth/VerifyEmail.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { authAPI } from '../../services/api';
 import './VerifyEmail.css';
@@ -17,8 +17,13 @@ const VerifyEmail: React.FC = () => {
   const [email, setEmail] = useState<string>(emailParam || '');
   const [resending, setResending] = useState<boolean>(false);
 
+  // 토큰은 1회용이므로 StrictMode의 effect 이중 실행 시 중복 요청을 막는다
+  const requestedToken = useRef<string | null>(null);
+
   useEffect(() => {
     if (token) {
+      if (requestedToken.current === token) return;
+      requestedToken.current = token;
       verifyEmail(token);
     } else if (emailParam) {
       setStatus('waiting');

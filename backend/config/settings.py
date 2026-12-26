@@ -13,14 +13,21 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 import os
-from decouple import config
+from decouple import Config, RepositoryEnv, config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# 운영, 개발(로컬) 환경 분리
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
+# docker enviroment에 ENV_FILE경로가 등록되어있어야한다
+env_file = os.environ.get('ENV_FILE')
+if env_file and os.path.exists(env_file):
+    config = Config(RepositoryEnv(env_file))
+elif (BASE_DIR / '.env').exists():
+    config = Config(RepositoryEnv(str(BASE_DIR / '.env')))
+else:
+    config = Config(os.environ)
 
 # 기존 (26.12.11)
 # SECRET_KEY = 'django-insecure-p-33#wti_(i-(t#&ea+y)(7i^$k$uty*(bct!%7!so)iky(&e6'
@@ -38,7 +45,8 @@ DEBUG = config('DJANGO_DEBUG', default=True, cast=bool)
 # ALLOWED_HOSTS = ['*']  # 개발 환경: 모든 호스트 허용
 
 # 변경
-ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='*').split(',')
+#ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='*').split(',')
+ALLOWED_HOSTS = [h.strip() for h in config('DJANGO_ALLOWED_HOSTS', default='*').split(',') if h.strip()]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = [o for o in config('DJANGO_CSRF_TRUSTED_ORIGINS', default='').split(',') if o]
@@ -196,22 +204,16 @@ AUTHENTICATION_BACKENDS = [
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 
 # 이메일 설정
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
-EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'noreply@planpie.com')
-
-# 개발 환경에서는 콘솔에 이메일 출력 (선택사항)
-
-# 기존 (26.12.11)
-# if DEBUG and not EMAIL_HOST_USER:
-
-# 변경
-if not EMAIL_HOST_USER:    
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@planpie.com')
 
 # CORS 설정
 # 개발 환경에서는 모든 origin 허용 (IP 변경에 대응)
@@ -255,4 +257,6 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
+    # 이메일 인증을 완료한 사용자에게만 토큰 발급/갱신
+    'USER_AUTHENTICATION_RULE': 'accounts.authentication.verified_user_authentication_rule',
 }

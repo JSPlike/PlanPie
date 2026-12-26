@@ -177,33 +177,17 @@ api.interceptors.response.use(
   }
 );
 
-// // 개발용 임시 인터셉터 (필요시)
-// api.interceptors.request.use(
-//   (config: InternalAxiosRequestConfig) => {
-//     console.log('API Request:', config.method?.toUpperCase(), config.url);
-//     console.log('Request data:', config.data);
-//     return config;
-//   },
-//   (error: AxiosError) => {
-//     return Promise.reject(error);
-//   }
-// );
-
-// api.interceptors.response.use(
-//   (response) => {
-//     console.log('API Response:', response.status, response.config.url);
-//     return response;
-//   },
-//   (error: AxiosError) => {
-//     console.error('API Error:', error.response?.status, error.config?.url);
-//     return Promise.reject(error);
-//   }
-// );
-
 // API 함수들
 export const authAPI = {
   register: (userData: RegisterRequest) => 
     api.post<AuthResponse>('/accounts/register/', userData),
+  
+  // 회원가입 전 이메일 인증
+  sendSignupCode: (email: string) =>
+    api.post<{ message: string }>('/accounts/register/send-code/', { email }),
+  
+  verifySignupCode: (email: string, code: string) =>
+    api.post<{ verification_token: string }>('/accounts/register/verify-code/', { email, code }),
   
   login: (credentials: LoginRequest) => 
     api.post<AuthResponse>('/accounts/login/', credentials),
