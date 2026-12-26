@@ -24,11 +24,11 @@ export DJANGO_SETTINGS_MODULE=config.settings_local   # manage.py defaults to co
 python manage.py runserver
 python manage.py makemigrations && python manage.py migrate
 python manage.py test                                  # all tests
-python manage.py test calendars.tests.SomeTestCase.test_x   # single test
+python manage.py test accounts.tests.SignupEmailCodeTests.test_signup_creates_verified_logged_in_user   # single test
 python manage.py sync_holidays --year 2026             # needs DATA_GO_KR_API_KEY; see HOLIDAY_API_SETUP.md
 ```
 
-The `tests.py` files are empty stubs, so `manage.py test` currently finds 0 tests.
+Only `accounts` has tests; the `calendars` and `api` test files are empty stubs.
 
 ### Web (from `web/`)
 
@@ -52,7 +52,7 @@ The only web test, `App.test.tsx`, fails: Jest can't parse axios's ESM build, an
 
 **Apps.** `accounts` handles users and auth, `calendars` holds the whole domain, and `api` is an empty placeholder.
 
-**Auth.** `accounts.User` is a custom model with a UUID primary key and email as `USERNAME_FIELD`; `EmailBackend` accepts email or username. APIs use SimpleJWT and default to `IsAuthenticated`, so public endpoints must opt out with `AllowAny`. Social login (Google/Kakao) exchanges a provider token (a Google ID token or a Kakao access token, both sent as `access_token`) at `/api/accounts/social-login/` for PlanPie JWTs and links to an existing user with the same email.
+**Auth.** `accounts.User` is a custom model with a UUID primary key and email as `USERNAME_FIELD`; `EmailBackend` accepts email or username. APIs use SimpleJWT and default to `IsAuthenticated`, so public endpoints must opt out with `AllowAny`. Social login (Google/Kakao) exchanges a provider token (a Google ID token or a Kakao access token, both sent as `access_token`) at `/api/accounts/social-login/` for PlanPie JWTs and links to an existing user with the same email. Tokens are only issued or refreshed for users with `is_verified` (`accounts/authentication.py`); unverified logins get a 403 with `code: email_not_verified`. Signup verifies the email first (`accounts/signup.py`): `register/send-code/` mails a 6-digit code, `register/verify-code/` returns a signed `verification_token`, and `register/` requires it. The older emailed-link flow (`verify-email/`, `resend-verification/`) remains for accounts created before this. Without `EMAIL_HOST_USER`, mails are printed to the backend log.
 
 **Calendar domain** (`calendars/models.py`). A `Calendar` has an `owner` plus `CalendarMember` rows (`admin` or `member`). The owner is not automatically a member row, so access queries must check both `owner=user` and `members__user=user`, as the viewsets' `get_queryset` methods do. Permission rules live on the models: `is_admin`, `can_edit_event` (any member), `Event.can_delete` (creator or calendar admin). Serializers expose them as `can_edit`/`can_delete` flags for the UI.
 

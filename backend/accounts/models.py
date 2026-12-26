@@ -26,6 +26,7 @@ class CustomUserManager(BaseUserManager):
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
+        extra_fields.setdefault('is_verified', True)
 
         if extra_fields.get('is_staff') is not True:
             raise ValueError('Superuser must have is_staff=True.')
@@ -200,3 +201,20 @@ class EmailVerificationToken(models.Model):
     def is_valid(self):
         """토큰 유효성 확인"""
         return not self.is_used and not self.is_expired()
+
+
+class SignupEmailCode(models.Model):
+    """회원가입 전 이메일 인증번호 (이메일당 1개)"""
+    email = models.EmailField(unique=True, verbose_name='이메일')
+    code_hash = models.CharField(max_length=64, verbose_name='인증번호 해시')
+    attempts = models.PositiveSmallIntegerField(default=0, verbose_name='실패 횟수')
+    sent_at = models.DateTimeField(verbose_name='발송일')
+    expires_at = models.DateTimeField(verbose_name='만료일')
+
+    class Meta:
+        verbose_name = '가입 인증번호'
+        verbose_name_plural = '가입 인증번호들'
+        db_table = 'signup_email_codes'
+
+    def __str__(self):
+        return self.email

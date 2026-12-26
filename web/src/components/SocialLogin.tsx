@@ -70,9 +70,9 @@ const SocialLogin: React.FC = () => {
       // 로그인 성공 후 적절한 페이지로 이동
       const redirectPath = '/calendars';
       navigate(redirectPath);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Google 로그인 실패:', error);
-      alert('Google 로그인 처리 중 오류가 발생했습니다.');
+      alert(error.response?.data?.detail || 'Google 로그인 처리 중 오류가 발생했습니다.');
     }
   };
 

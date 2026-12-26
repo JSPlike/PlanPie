@@ -19,6 +19,7 @@ interface RegisterRequest {
   email: string;
   password: string;
   password2: string;
+  verification_token: string;
   username: string;
   first_name?: string;
   last_name?: string;

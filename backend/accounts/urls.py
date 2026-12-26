@@ -7,6 +7,8 @@ from rest_framework_simplejwt.views import (
 
 urlpatterns = [
     # 인증 관련
+    path('register/send-code/', views.SignupEmailCodeView.as_view(), name='register_send_code'),
+    path('register/verify-code/', views.SignupEmailVerifyView.as_view(), name='register_verify_code'),
     path('register/', views.RegisterView.as_view(), name='register'),
     path('login/', views.LoginView.as_view(), name='login'),  # 클래스 기반으로 변경
     path('logout/', views.LogoutView.as_view(), name='logout'),  # 추가

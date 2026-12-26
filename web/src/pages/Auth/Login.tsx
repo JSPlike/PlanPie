@@ -27,6 +27,7 @@ const Login: React.FC = () => {
   };
 
   const [error, setError] = useState<string>('');
+  const [needsVerification, setNeedsVerification] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberMe, setRememberMe] = useState<boolean>(false);
@@ -39,12 +40,14 @@ const Login: React.FC = () => {
     }));
     // 에러 메시지 클리어
     if (error) setError('');
+    setNeedsVerification(false);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setNeedsVerification(false);
 
     try {
       console.log('[Login] Attempting login with:', formData.email);
@@ -77,6 +80,7 @@ const Login: React.FC = () => {
         const apiUrl = sessionStorage.getItem('api_base_url') || 'http://localhost:8000/api';
         setError(`네트워크 연결 오류: 백엔드 서버(${apiUrl})에 연결할 수 없습니다. 서버가 실행 중인지 확인해주세요.`);
       } else {
+        setNeedsVerification(error.response?.data?.code === 'email_not_verified');
         setError(error.response?.data?.detail || error.response?.data?.non_field_errors?.[0] || error.message || '이메일 또는 비밀번호를 확인해주세요.');
       }
     } finally {
@@ -306,7 +310,20 @@ const Login: React.FC = () => {
             {error && (
               <div className="error-message">
                 <span className="error-icon">⚠️</span>
-                {error}
+                <span>
+                  {error}
+                  {needsVerification && (
+                    <>
+                      {' '}
+                      <Link
+                        to={`/verify-email?email=${encodeURIComponent(formData.email)}`}
+                        className="forgot-link"
+                      >
+                        인증 메일 다시 받기
+                      </Link>
+                    </>
+                  )}
+                </span>
               </div>
             )}
 

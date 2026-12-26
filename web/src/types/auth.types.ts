@@ -31,6 +31,7 @@
     username: string;
     password: string;
     password2: string;
+    verification_token: string; // 이메일 인증번호 확인 후 발급되는 가입 토큰
     first_name?: string;
     last_name?: string;
   }
